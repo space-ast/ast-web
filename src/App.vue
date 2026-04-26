@@ -14,8 +14,26 @@
         </div>
       </div>
       
+      <!-- 左侧拖动条 -->
+      <div 
+        v-if="!uiStore.leftPanelCollapsed"
+        class="resize-bar resize-bar-left"
+        @mousedown="startResize($event, 'left')"
+      >
+        <div class="resize-handle"></div>
+      </div>
+      
       <!-- 中间 Cesium 3D 视图 -->
       <CesiumViewer @cesium-ready="onCesiumReady" />
+      
+      <!-- 右侧拖动条 -->
+      <div 
+        v-if="!uiStore.rightPanelCollapsed"
+        class="resize-bar resize-bar-right"
+        @mousedown="startResize($event, 'right')"
+      >
+        <div class="resize-handle"></div>
+      </div>
       
       <!-- 右侧：面板 + 图标导航栏 -->
       <div class="right-section" :style="{ width: rightSectionWidth + 'px' }">
@@ -23,7 +41,6 @@
           <AIChat v-if="uiStore.rightActivePanel === 'ai'" />
           <PropertiesPanel v-else-if="uiStore.rightActivePanel === 'properties'" />
           <HelpPanel v-else-if="uiStore.rightActivePanel === 'help'" />
-          <!-- 动态加载从左侧拖过来的面板 -->
           <ObjectTree v-else-if="uiStore.rightActivePanel === 'objects'" />
           <LayersPanel v-else-if="uiStore.rightActivePanel === 'layers'" />
           <SearchPanel v-else-if="uiStore.rightActivePanel === 'search'" />
@@ -38,7 +55,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useUIStore, PANEL_CONFIG } from './stores/uiStore'
 import { useObjectStore } from './stores/objectStore'
 import { eventBus, SystemEvents } from './core/EventBus'
@@ -80,10 +97,54 @@ const rightSectionWidth = computed(() => {
   return PANEL_CONFIG.ICON_BAR_WIDTH + uiStore.rightPanelWidth
 })
 
+// 拖动调整宽度
+let resizing: 'left' | 'right' | null = null
+let startX = 0
+let startWidth = 0
+
+function startResize(event: MouseEvent, position: 'left' | 'right') {
+  resizing = position
+  startX = event.clientX
+  startWidth = position === 'left' ? uiStore.leftPanelWidth : uiStore.rightPanelWidth
+  
+  document.addEventListener('mousemove', handleResize)
+  document.addEventListener('mouseup', stopResize)
+  document.body.style.cursor = 'col-resize'
+  document.body.style.userSelect = 'none'
+}
+
+function handleResize(event: MouseEvent) {
+  if (!resizing) return
+  
+  const deltaX = event.clientX - startX
+  let newWidth: number
+  
+  if (resizing === 'left') {
+    newWidth = startWidth + deltaX
+  } else {
+    newWidth = startWidth - deltaX
+  }
+  
+  uiStore.setPanelWidth(resizing, newWidth)
+}
+
+function stopResize() {
+  resizing = null
+  document.removeEventListener('mousemove', handleResize)
+  document.removeEventListener('mouseup', stopResize)
+  document.body.style.cursor = ''
+  document.body.style.userSelect = ''
+}
+
 onMounted(() => {
   eventBus.on(SystemEvents.AI_INSERT, ({ prompt }: { prompt: string }) => {
     console.log('AI插入请求:', prompt)
   })
+})
+
+onUnmounted(() => {
+  document.removeEventListener('mousemove', handleResize)
+  document.removeEventListener('mouseup', stopResize)
 })
 </script>
 
@@ -106,7 +167,6 @@ onMounted(() => {
 .left-section {
   display: flex;
   flex-shrink: 0;
-  transition: width 0.3s ease;
 }
 
 .left-panel-wrapper {
@@ -117,11 +177,43 @@ onMounted(() => {
 .right-section {
   display: flex;
   flex-shrink: 0;
-  transition: width 0.3s ease;
 }
 
 .right-panel-wrapper {
   flex: 1;
   overflow: hidden;
+}
+
+/* 拖动条样式 */
+.resize-bar {
+  width: 6px;
+  background: transparent;
+  cursor: col-resize;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s;
+  z-index: 100;
+}
+
+.resize-bar:hover {
+  background: rgba(64, 158, 255, 0.1);
+}
+
+.resize-bar:active {
+  background: rgba(64, 158, 255, 0.2);
+}
+
+.resize-handle {
+  width: 2px;
+  height: 40px;
+  background: #dcdfe6;
+  border-radius: 1px;
+  transition: all 0.2s;
+}
+
+.resize-bar:hover .resize-handle {
+  background: #409eff;
+  height: 60px;
 }
 </style>

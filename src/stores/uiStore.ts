@@ -7,26 +7,26 @@ export interface PanelConfig {
   name: string
   icon: string
   position: 'left' | 'right'
-  width: number
   collapsed: boolean
 }
 
 // 面板默认配置
 export const DEFAULT_PANELS: PanelConfig[] = [
-  { id: 'objects', name: '对象树', icon: 'FolderOpened', position: 'left', width: 280, collapsed: false },
-  { id: 'layers', name: '图层', icon: 'Files', position: 'left', width: 280, collapsed: true },
-  { id: 'search', name: '搜索', icon: 'Search', position: 'left', width: 280, collapsed: true },
-  { id: 'resources', name: '资源', icon: 'Box', position: 'left', width: 280, collapsed: true },
-  { id: 'ai', name: 'AI助手', icon: 'ChatDotRound', position: 'right', width: 320, collapsed: false },
-  { id: 'properties', name: '属性', icon: 'Setting', position: 'right', width: 300, collapsed: true },
-  { id: 'help', name: '帮助', icon: 'QuestionFilled', position: 'right', width: 280, collapsed: true },
+  { id: 'objects', name: '对象树', icon: 'FolderOpened', position: 'left', collapsed: false },
+  { id: 'layers', name: '图层', icon: 'Files', position: 'left', collapsed: true },
+  { id: 'search', name: '搜索', icon: 'Search', position: 'left', collapsed: true },
+  { id: 'resources', name: '资源', icon: 'Box', position: 'left', collapsed: true },
+  { id: 'ai', name: 'AI助手', icon: 'ChatDotRound', position: 'right', collapsed: false },
+  { id: 'properties', name: '属性', icon: 'Setting', position: 'right', collapsed: true },
+  { id: 'help', name: '帮助', icon: 'QuestionFilled', position: 'right', collapsed: true },
 ]
 
 // 面板宽度配置
 export const PANEL_CONFIG = {
   ICON_BAR_WIDTH: 48,
+  DEFAULT_PANEL_WIDTH: 300,  // 统一默认宽度
   MIN_PANEL_WIDTH: 200,
-  MAX_PANEL_WIDTH: 500,
+  MAX_PANEL_WIDTH: 600,
 }
 
 export const useUIStore = defineStore('ui', () => {
@@ -44,9 +44,9 @@ export const useUIStore = defineStore('ui', () => {
   const leftPanelCollapsed = ref(false)
   const rightPanelCollapsed = ref(false)
   
-  // 面板宽度
-  const leftPanelWidth = ref(280)
-  const rightPanelWidth = ref(320)
+  // 面板宽度 - 统一默认宽度
+  const leftPanelWidth = ref(PANEL_CONFIG.DEFAULT_PANEL_WIDTH)
+  const rightPanelWidth = ref(PANEL_CONFIG.DEFAULT_PANEL_WIDTH)
 
   // 计算左侧面板列表
   const leftPanels = computed(() => 
@@ -70,13 +70,10 @@ export const useUIStore = defineStore('ui', () => {
 
     if (panel.position === 'left') {
       if (leftActivePanel.value === panelId) {
-        // 再次点击同一面板，切换折叠
         leftPanelCollapsed.value = !leftPanelCollapsed.value
       } else {
-        // 切换到新面板
         leftActivePanel.value = panelId
         leftPanelCollapsed.value = false
-        leftPanelWidth.value = panel.width
       }
     } else {
       if (rightActivePanel.value === panelId) {
@@ -84,7 +81,6 @@ export const useUIStore = defineStore('ui', () => {
       } else {
         rightActivePanel.value = panelId
         rightPanelCollapsed.value = false
-        rightPanelWidth.value = panel.width
       }
     }
   }
@@ -94,10 +90,8 @@ export const useUIStore = defineStore('ui', () => {
     const panel = getPanel(panelId)
     if (!panel || panel.position === targetPosition) return
 
-    // 更新面板位置
     panel.position = targetPosition
 
-    // 如果移动的是当前激活的面板，需要更新状态
     if (panelId === leftActivePanel.value) {
       leftActivePanel.value = leftPanels.value[0]?.id || null
       if (!leftActivePanel.value) leftPanelCollapsed.value = true
@@ -107,15 +101,12 @@ export const useUIStore = defineStore('ui', () => {
       if (!rightActivePanel.value) rightPanelCollapsed.value = true
     }
 
-    // 如果移动到对面，激活它
     if (targetPosition === 'left') {
       leftActivePanel.value = panelId
       leftPanelCollapsed.value = false
-      leftPanelWidth.value = panel.width
     } else {
       rightActivePanel.value = panelId
       rightPanelCollapsed.value = false
-      rightPanelWidth.value = panel.width
     }
   }
 
@@ -160,7 +151,6 @@ export const useUIStore = defineStore('ui', () => {
   }
 
   return {
-    // 状态
     panels,
     insertDialogVisible,
     leftActivePanel,
@@ -169,12 +159,8 @@ export const useUIStore = defineStore('ui', () => {
     rightPanelCollapsed,
     leftPanelWidth,
     rightPanelWidth,
-    
-    // 计算属性
     leftPanels,
     rightPanels,
-    
-    // 方法
     getPanel,
     togglePanel,
     movePanel,

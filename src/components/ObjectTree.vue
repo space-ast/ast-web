@@ -47,6 +47,7 @@
         :current-node-key="objectStore.selectedObjectId || undefined"
         :filter-node-method="filterNode"
         @node-click="handleNodeClick"
+        @node-contextmenu="handleContextMenu"
       >
         <template #default="{ node, data }">
           <div class="tree-node" :class="{ 'is-group': data.id?.startsWith('group-') }">
@@ -59,6 +60,15 @@
                   :class="statusClass(data.status)">
               {{ data.status }}
             </span>
+            <!-- 删除按钮 - 仅对象节点显示 -->
+            <el-button
+              v-if="!data.id?.startsWith('group-')"
+              class="node-delete-btn"
+              size="small"
+              :icon="Close"
+              circle
+              @click.stop="handleDeleteNode(data)"
+            />
           </div>
         </template>
       </el-tree>
@@ -79,7 +89,7 @@
         <el-icon><CopyDocument /></el-icon><span>复制</span>
       </div>
       <el-divider style="margin: 4px 0" />
-      <div class="menu-item danger" @click="handleDelete">
+      <div class="menu-item danger" @click="handleDeleteMenu">
         <el-icon><Delete /></el-icon><span>删除</span>
       </div>
     </div>
@@ -90,8 +100,8 @@
 import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { 
-  Search, Plus, Delete, Edit, CopyDocument,
-  FolderOpened, Sunny, Location, Ship, Promotion, Aim, Camera, Connection, Timer
+  Search, Plus, Delete, Edit, CopyDocument, Close,
+  FolderOpened, Sunny, Location, Ship, Promotion, Aim, Camera, Connection
 } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
@@ -158,7 +168,7 @@ function statusClass(status: string) {
   }[status] || 'status-normal'
 }
 
-// 点击节点
+// 点击节点 - 选中对象
 function handleNodeClick(data: any) {
   if (data.id?.startsWith('group-')) return
   objectStore.selectObject(data.id)
@@ -203,16 +213,26 @@ function handleClone() {
   }
 }
 
-function handleDelete() {
+function handleDeleteMenu() {
   contextMenuVisible.value = false
   if (contextMenuObject.value) {
-    ElMessageBox.confirm(`确定删除「${contextMenuObject.value.label}」吗？`, '确认删除', { type: 'warning' })
-      .then(() => {
-        objectStore.deleteObject(contextMenuObject.value.id)
-        ElMessage.success('已删除')
-      })
-      .catch(() => {})
+    deleteObject(contextMenuObject.value)
   }
+}
+
+// 删除按钮点击
+function handleDeleteNode(data: any) {
+  deleteObject(data)
+}
+
+// 删除对象
+function deleteObject(data: any) {
+  ElMessageBox.confirm(`确定删除「${data.label}」吗？`, '确认删除', { type: 'warning' })
+    .then(() => {
+      objectStore.deleteObject(data.id)
+      ElMessage.success('已删除')
+    })
+    .catch(() => {})
 }
 
 function closeContextMenu() {
@@ -221,12 +241,10 @@ function closeContextMenu() {
 
 onMounted(() => {
   document.addEventListener('click', closeContextMenu)
-  document.addEventListener('contextmenu', closeContextMenu)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', closeContextMenu)
-  document.removeEventListener('contextmenu', closeContextMenu)
 })
 </script>
 
@@ -313,6 +331,19 @@ onUnmounted(() => {
 .status-pending { background: #ecf5ff; color: #409eff; }
 .status-offline { background: #f4f4f5; color: #909399; }
 
+/* 删除按钮 - 默认隐藏 */
+.node-delete-btn {
+  opacity: 0;
+  transition: opacity 0.2s;
+  padding: 2px !important;
+  width: 20px !important;
+  height: 20px !important;
+}
+
+.tree-node:hover .node-delete-btn {
+  opacity: 1;
+}
+
 .context-menu {
   position: fixed;
   background: #fff;
@@ -338,5 +369,5 @@ onUnmounted(() => {
 .menu-item.danger { color: #f56c6c; }
 .menu-item.danger:hover { background: #fef0f0; }
 
-:deep(.el-tree-node__content) { height: 28px; }
+:deep(.el-tree-node__content) { height: 32px; }
 </style>

@@ -1,131 +1,187 @@
 import { defineStore } from 'pinia'
-import { ref } from 'vue'
-import { eventBus, SystemEvents } from '../core/EventBus'
+import { ref, computed } from 'vue'
 
-export const PANEL_CONFIG = {
-  LEFT_EXPANDED: 320,
-  RIGHT_EXPANDED: 380,
-  ICON_BAR_WIDTH: 48,
-  MIN_WIDTH: 200,
-  MAX_WIDTH: 500
+// 面板配置
+export interface PanelConfig {
+  id: string
+  name: string
+  icon: string
+  position: 'left' | 'right'
+  width: number
+  collapsed: boolean
 }
 
-// 面板类型
-export type LeftPanelType = 'objects' | 'layers' | 'resources' | 'search' | null
-export type RightPanelType = 'ai' | 'properties' | 'help' | null
+// 面板默认配置
+export const DEFAULT_PANELS: PanelConfig[] = [
+  { id: 'objects', name: '对象树', icon: 'FolderOpened', position: 'left', width: 280, collapsed: false },
+  { id: 'layers', name: '图层', icon: 'Files', position: 'left', width: 280, collapsed: true },
+  { id: 'search', name: '搜索', icon: 'Search', position: 'left', width: 280, collapsed: true },
+  { id: 'resources', name: '资源', icon: 'Box', position: 'left', width: 280, collapsed: true },
+  { id: 'ai', name: 'AI助手', icon: 'ChatDotRound', position: 'right', width: 320, collapsed: false },
+  { id: 'properties', name: '属性', icon: 'Setting', position: 'right', width: 300, collapsed: true },
+  { id: 'help', name: '帮助', icon: 'QuestionFilled', position: 'right', width: 280, collapsed: true },
+]
+
+// 面板宽度配置
+export const PANEL_CONFIG = {
+  ICON_BAR_WIDTH: 48,
+  MIN_PANEL_WIDTH: 200,
+  MAX_PANEL_WIDTH: 500,
+}
 
 export const useUIStore = defineStore('ui', () => {
-  // 左侧面板
-  const leftPanelCollapsed = ref(false)
-  const leftPanelWidth = ref(PANEL_CONFIG.LEFT_EXPANDED)
-  const leftActivePanel = ref<LeftPanelType>('objects')
+  // 面板配置
+  const panels = ref<PanelConfig[]>([...DEFAULT_PANELS])
   
-  // 右侧面板
-  const rightPanelCollapsed = ref(false)
-  const rightPanelWidth = ref(PANEL_CONFIG.RIGHT_EXPANDED)
-  const rightActivePanel = ref<RightPanelType>('ai')
-  
-  // 其他UI状态
+  // 插入对话框
   const insertDialogVisible = ref(false)
-  const contextMenuVisible = ref(false)
-  const contextMenuPosition = ref({ x: 0, y: 0 })
-  const contextMenuObjectId = ref<string | null>(null)
+  
+  // 当前激活的面板
+  const leftActivePanel = ref<string>('objects')
+  const rightActivePanel = ref<string>('ai')
+  
+  // 左右面板折叠状态
+  const leftPanelCollapsed = ref(false)
+  const rightPanelCollapsed = ref(false)
+  
+  // 面板宽度
+  const leftPanelWidth = ref(280)
+  const rightPanelWidth = ref(320)
 
-  // 切换左侧面板
-  function toggleLeftPanel(): void {
-    leftPanelCollapsed.value = !leftPanelCollapsed.value
-    eventBus.emit(SystemEvents.PANEL_TOGGLE, { panel: 'left', collapsed: leftPanelCollapsed.value })
-  }
+  // 计算左侧面板列表
+  const leftPanels = computed(() => 
+    panels.value.filter(p => p.position === 'left')
+  )
   
-  // 切换右侧面板
-  function toggleRightPanel(): void {
-    rightPanelCollapsed.value = !rightPanelCollapsed.value
-    eventBus.emit(SystemEvents.PANEL_TOGGLE, { panel: 'right', collapsed: rightPanelCollapsed.value })
+  // 计算右侧面板列表
+  const rightPanels = computed(() => 
+    panels.value.filter(p => p.position === 'right')
+  )
+
+  // 获取面板配置
+  function getPanel(id: string): PanelConfig | undefined {
+    return panels.value.find(p => p.id === id)
   }
-  
-  // 设置左侧激活面板
-  function setLeftPanel(type: LeftPanelType): void {
-    if (leftActivePanel.value === type) {
-      // 再次点击同一个图标，切换折叠状态
-      leftPanelCollapsed.value = !leftPanelCollapsed.value
+
+  // 切换面板激活状态
+  function togglePanel(panelId: string) {
+    const panel = getPanel(panelId)
+    if (!panel) return
+
+    if (panel.position === 'left') {
+      if (leftActivePanel.value === panelId) {
+        // 再次点击同一面板，切换折叠
+        leftPanelCollapsed.value = !leftPanelCollapsed.value
+      } else {
+        // 切换到新面板
+        leftActivePanel.value = panelId
+        leftPanelCollapsed.value = false
+        leftPanelWidth.value = panel.width
+      }
     } else {
-      leftActivePanel.value = type
-      leftPanelCollapsed.value = false
+      if (rightActivePanel.value === panelId) {
+        rightPanelCollapsed.value = !rightPanelCollapsed.value
+      } else {
+        rightActivePanel.value = panelId
+        rightPanelCollapsed.value = false
+        rightPanelWidth.value = panel.width
+      }
     }
   }
-  
-  // 设置右侧激活面板
-  function setRightPanel(type: RightPanelType): void {
-    if (rightActivePanel.value === type) {
-      rightPanelCollapsed.value = !rightPanelCollapsed.value
+
+  // 移动面板到另一侧
+  function movePanel(panelId: string, targetPosition: 'left' | 'right') {
+    const panel = getPanel(panelId)
+    if (!panel || panel.position === targetPosition) return
+
+    // 更新面板位置
+    panel.position = targetPosition
+
+    // 如果移动的是当前激活的面板，需要更新状态
+    if (panelId === leftActivePanel.value) {
+      leftActivePanel.value = leftPanels.value[0]?.id || null
+      if (!leftActivePanel.value) leftPanelCollapsed.value = true
+    }
+    if (panelId === rightActivePanel.value) {
+      rightActivePanel.value = rightPanels.value[0]?.id || null
+      if (!rightActivePanel.value) rightPanelCollapsed.value = true
+    }
+
+    // 如果移动到对面，激活它
+    if (targetPosition === 'left') {
+      leftActivePanel.value = panelId
+      leftPanelCollapsed.value = false
+      leftPanelWidth.value = panel.width
     } else {
-      rightActivePanel.value = type
+      rightActivePanel.value = panelId
+      rightPanelCollapsed.value = false
+      rightPanelWidth.value = panel.width
+    }
+  }
+
+  // 设置面板宽度
+  function setPanelWidth(position: 'left' | 'right', width: number) {
+    const clampedWidth = Math.max(
+      PANEL_CONFIG.MIN_PANEL_WIDTH,
+      Math.min(PANEL_CONFIG.MAX_PANEL_WIDTH, width)
+    )
+    if (position === 'left') {
+      leftPanelWidth.value = clampedWidth
+    } else {
+      rightPanelWidth.value = clampedWidth
+    }
+  }
+
+  // 折叠面板
+  function collapsePanel(position: 'left' | 'right') {
+    if (position === 'left') {
+      leftPanelCollapsed.value = true
+    } else {
+      rightPanelCollapsed.value = true
+    }
+  }
+
+  // 展开面板
+  function expandPanel(position: 'left' | 'right') {
+    if (position === 'left') {
+      leftPanelCollapsed.value = false
+    } else {
       rightPanelCollapsed.value = false
     }
   }
-  
-  // 设置左侧面板宽度
-  function setLeftPanelWidth(width: number): void {
-    leftPanelWidth.value = Math.max(PANEL_CONFIG.MIN_WIDTH, Math.min(PANEL_CONFIG.MAX_WIDTH, width))
-  }
-  
-  // 设置右侧面板宽度
-  function setRightPanelWidth(width: number): void {
-    rightPanelWidth.value = Math.max(PANEL_CONFIG.MIN_WIDTH, Math.min(PANEL_CONFIG.MAX_WIDTH, width))
+
+  // 插入对话框
+  function openInsertDialog() {
+    insertDialogVisible.value = true
   }
 
-  function openInsertDialog(): void { 
-    insertDialogVisible.value = true
-    eventBus.emit(SystemEvents.PANEL_OPEN, 'insertDialog') 
-  }
-  
-  function closeInsertDialog(): void { 
-    insertDialogVisible.value = false
-    eventBus.emit(SystemEvents.PANEL_CLOSE, 'insertDialog') 
-  }
-  
-  function showContextMenu(x: number, y: number, objectId: string): void { 
-    contextMenuPosition.value = { x, y }
-    contextMenuObjectId.value = objectId
-    contextMenuVisible.value = true 
-  }
-  
-  function hideContextMenu(): void { 
-    contextMenuVisible.value = false
-    contextMenuObjectId.value = null 
-  }
-  
-  function resetLayout(): void { 
-    leftPanelCollapsed.value = false
-    rightPanelCollapsed.value = false
-    leftPanelWidth.value = PANEL_CONFIG.LEFT_EXPANDED
-    rightPanelWidth.value = PANEL_CONFIG.RIGHT_EXPANDED
-    leftActivePanel.value = 'objects'
-    rightActivePanel.value = 'ai'
+  function closeInsertDialog() {
     insertDialogVisible.value = false
   }
 
   return {
-    leftPanelCollapsed,
-    leftPanelWidth,
-    leftActivePanel,
-    rightPanelCollapsed,
-    rightPanelWidth,
-    rightActivePanel,
+    // 状态
+    panels,
     insertDialogVisible,
-    contextMenuVisible,
-    contextMenuPosition,
-    contextMenuObjectId,
-    toggleLeftPanel,
-    toggleRightPanel,
-    setLeftPanel,
-    setRightPanel,
-    setLeftPanelWidth,
-    setRightPanelWidth,
+    leftActivePanel,
+    rightActivePanel,
+    leftPanelCollapsed,
+    rightPanelCollapsed,
+    leftPanelWidth,
+    rightPanelWidth,
+    
+    // 计算属性
+    leftPanels,
+    rightPanels,
+    
+    // 方法
+    getPanel,
+    togglePanel,
+    movePanel,
+    setPanelWidth,
+    collapsePanel,
+    expandPanel,
     openInsertDialog,
     closeInsertDialog,
-    showContextMenu,
-    hideContextMenu,
-    resetLayout
   }
 })

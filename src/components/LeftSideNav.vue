@@ -1,136 +1,171 @@
 <template>
-  <div class="left-side-nav">
-    <div class="nav-logo">
-      <el-icon :size="22"><Star /></el-icon>
-    </div>
-    
-    <div class="nav-main">
-      <div 
-        v-for="item in navItems" 
-        :key="item.type"
+  <div class="side-nav left-nav">
+    <div class="nav-icons">
+      <div
+        v-for="panel in uiStore.leftPanels"
+        :key="panel.id"
         class="nav-item"
-        :class="{ active: uiStore.leftActivePanel === item.type && !uiStore.leftPanelCollapsed }"
-        @click="handleNavClick(item.type)"
+        :class="{ active: uiStore.leftActivePanel === panel.id && !uiStore.leftPanelCollapsed }"
+        :draggable="true"
+        @click="handleClick(panel.id)"
+        @dragstart="handleDragStart($event, panel)"
+        @dragover.prevent
+        @drop="handleDrop($event, 'left')"
+        :title="panel.name"
       >
-        <el-tooltip :content="item.label" placement="right" :show-after="500">
-          <div class="nav-icon">
-            <el-icon :size="20">
-              <component :is="item.icon" />
-            </el-icon>
-          </div>
-        </el-tooltip>
+        <el-icon><component :is="getIconComponent(panel.icon)" /></el-icon>
+        <span class="nav-label">{{ panel.name }}</span>
       </div>
     </div>
     
-    <div class="nav-footer">
-      <div class="nav-item" @click="handleSettingClick">
-        <el-tooltip content="设置" placement="right" :show-after="500">
-          <div class="nav-icon">
-            <el-icon :size="20"><Setting /></el-icon>
-          </div>
-        </el-tooltip>
-      </div>
+    <!-- 拖放区域 -->
+    <div 
+      class="drop-zone"
+      @dragover.prevent
+      @drop="handleDrop($event, 'left')"
+      @dragenter="dropZoneActive = true"
+      @dragleave="dropZoneActive = false"
+      :class="{ active: dropZoneActive }"
+    >
+      <el-icon><Plus /></el-icon>
+      <span>拖到此处</span>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { useUIStore, type LeftPanelType } from '../stores/uiStore'
-import { FolderOpened, Grid, Search, Files, Setting, Star } from '@element-plus/icons-vue'
+import { ref } from 'vue'
+import { 
+  FolderOpened, Files, Search, Box, ChatDotRound, Setting, QuestionFilled, Plus,
+  Sunny, Location, Ship, Promotion, Aim
+} from '@element-plus/icons-vue'
+import { useUIStore } from '../stores/uiStore'
 
 const uiStore = useUIStore()
+const dropZoneActive = ref(false)
 
-const navItems = [
-  { type: 'objects' as LeftPanelType, icon: FolderOpened, label: '对象树' },
-  { type: 'layers' as LeftPanelType, icon: Grid, label: '图层' },
-  { type: 'search' as LeftPanelType, icon: Search, label: '搜索' },
-  { type: 'resources' as LeftPanelType, icon: Files, label: '资源' },
-]
-
-function handleNavClick(type: LeftPanelType) {
-  uiStore.setLeftPanel(type)
+// 图标组件映射
+const iconComponents: Record<string, any> = {
+  FolderOpened, Files, Search, Box, ChatDotRound, Setting, QuestionFilled,
+  Sunny, Location, Ship, Promotion, Aim
 }
 
-function handleSettingClick() {
-  // 打开设置
+function getIconComponent(icon: string) {
+  return iconComponents[icon] || FolderOpened
+}
+
+function handleClick(panelId: string) {
+  uiStore.togglePanel(panelId)
+}
+
+// 拖拽开始
+function handleDragStart(event: DragEvent, panel: any) {
+  event.dataTransfer?.setData('panelId', panel.id)
+  event.dataTransfer!.effectAllowed = 'move'
+}
+
+// 拖放处理
+function handleDrop(event: DragEvent, position: 'left' | 'right') {
+  dropZoneActive.value = false
+  const panelId = event.dataTransfer?.getData('panelId')
+  if (panelId) {
+    uiStore.movePanel(panelId, position)
+  }
 }
 </script>
 
 <style scoped>
-.left-side-nav {
+.side-nav {
   width: 48px;
-  height: 100%;
   background: #2c3e50;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #1a252f;
-}
-
-.nav-logo {
-  height: 56px;
-  display: flex;
   align-items: center;
-  justify-content: center;
-  color: #409eff;
-  border-bottom: 1px solid #1a252f;
+  padding: 8px 0;
+  flex-shrink: 0;
 }
 
-.nav-main {
+.nav-icons {
   flex: 1;
-  padding: 8px 0;
   display: flex;
   flex-direction: column;
   gap: 4px;
-}
-
-.nav-footer {
-  padding: 8px 0;
-  border-top: 1px solid #1a252f;
+  width: 100%;
+  padding: 0 4px;
 }
 
 .nav-item {
+  width: 40px;
+  height: 40px;
   display: flex;
+  flex-direction: column;
+  align-items: center;
   justify-content: center;
-  padding: 4px 0;
+  border-radius: 6px;
   cursor: pointer;
+  color: rgba(255, 255, 255, 0.6);
+  transition: all 0.2s;
   position: relative;
 }
 
-.nav-item::before {
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.nav-item.active {
+  background: rgba(64, 158, 255, 0.2);
+  color: #409eff;
+}
+
+.nav-item.active::before {
   content: '';
   position: absolute;
   left: 0;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
-  height: 0;
+  height: 20px;
   background: #409eff;
-  border-radius: 0 2px 2px 0;
-  transition: height 0.2s ease;
+  border-radius: 0 3px 3px 0;
 }
 
-.nav-item.active::before {
-  height: 24px;
+.nav-item .el-icon {
+  font-size: 18px;
 }
 
-.nav-icon {
-  width: 36px;
-  height: 36px;
+.nav-label {
+  font-size: 10px;
+  margin-top: 2px;
+  display: none;
+}
+
+.drop-zone {
+  width: 40px;
+  height: 60px;
+  border: 2px dashed rgba(255, 255, 255, 0.3);
+  border-radius: 6px;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.6);
-  border-radius: 8px;
-  transition: all 0.2s ease;
+  color: rgba(255, 255, 255, 0.3);
+  font-size: 10px;
+  margin-top: 8px;
+  transition: all 0.2s;
 }
 
-.nav-item:hover .nav-icon {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.1);
+.drop-zone.active {
+  border-color: #409eff;
+  background: rgba(64, 158, 255, 0.1);
+  color: #409eff;
 }
 
-.nav-item.active .nav-icon {
-  color: #fff;
-  background: rgba(64, 158, 255, 0.2);
+.drop-zone span {
+  display: none;
+}
+
+.drop-zone .el-icon {
+  font-size: 14px;
 }
 </style>

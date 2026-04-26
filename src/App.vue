@@ -23,6 +23,11 @@
           <AIChat v-if="uiStore.rightActivePanel === 'ai'" />
           <PropertiesPanel v-else-if="uiStore.rightActivePanel === 'properties'" />
           <HelpPanel v-else-if="uiStore.rightActivePanel === 'help'" />
+          <!-- 动态加载从左侧拖过来的面板 -->
+          <ObjectTree v-else-if="uiStore.rightActivePanel === 'objects'" />
+          <LayersPanel v-else-if="uiStore.rightActivePanel === 'layers'" />
+          <SearchPanel v-else-if="uiStore.rightActivePanel === 'search'" />
+          <ResourcesPanel v-else-if="uiStore.rightActivePanel === 'resources'" />
         </div>
         <RightSideNav />
       </div>
@@ -44,8 +49,6 @@ import ObjectTree from './components/ObjectTree.vue'
 import AIChat from './components/AIChat.vue'
 import CesiumViewer from './components/CesiumViewer.vue'
 import InsertObjectDialog from './components/InsertObjectDialog.vue'
-
-// 占位面板组件
 import LayersPanel from './components/LayersPanel.vue'
 import SearchPanel from './components/SearchPanel.vue'
 import ResourcesPanel from './components/ResourcesPanel.vue'
@@ -59,12 +62,10 @@ function handleOpenInsertDialog() {
   uiStore.openInsertDialog()
 }
 
-// Cesium 初始化完成后加载模拟数据
 function onCesiumReady() {
   objectStore.initMockData()
 }
 
-// 计算左侧区域宽度
 const leftSectionWidth = computed(() => {
   if (uiStore.leftPanelCollapsed) {
     return PANEL_CONFIG.ICON_BAR_WIDTH
@@ -72,7 +73,6 @@ const leftSectionWidth = computed(() => {
   return PANEL_CONFIG.ICON_BAR_WIDTH + uiStore.leftPanelWidth
 })
 
-// 计算右侧区域宽度
 const rightSectionWidth = computed(() => {
   if (uiStore.rightPanelCollapsed) {
     return PANEL_CONFIG.ICON_BAR_WIDTH

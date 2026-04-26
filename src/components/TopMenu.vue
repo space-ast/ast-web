@@ -19,7 +19,7 @@
         :ellipsis="false"
         @select="handleSelect"
       >
-        <el-sub-menu index="insert" popper-class="top-menu-popper">
+        <el-sub-menu index="insert">
           <template #title>
             <el-icon><Plus /></el-icon>
             <span>插入</span>
@@ -46,7 +46,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="edit" popper-class="top-menu-popper">
+        <el-sub-menu index="edit">
           <template #title>
             <el-icon><Edit /></el-icon>
             <span>编辑</span>
@@ -69,7 +69,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="view" popper-class="top-menu-popper">
+        <el-sub-menu index="view">
           <template #title>
             <el-icon><View /></el-icon>
             <span>视图</span>
@@ -93,7 +93,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="analysis" popper-class="top-menu-popper">
+        <el-sub-menu index="analysis">
           <template #title>
             <el-icon><DataAnalysis /></el-icon>
             <span>分析</span>
@@ -359,43 +359,6 @@ const handleSettingCommand = (command: string) => {
 
 <!-- 全局样式，控制下拉菜单 -->
 <style>
-.top-menu-popper {
-  background: #fff !important;
-  border: 1px solid #e4e7ed !important;
-  border-radius: 6px !important;
-  padding: 6px 0 !important;
-  min-width: 160px !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-}
-
-.top-menu-popper .el-menu-item {
-  color: #606266 !important;
-  height: 36px !important;
-  line-height: 36px !important;
-  padding: 0 14px !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-}
-
-.top-menu-popper .el-menu-item:hover {
-  background: #f5f7fa !important;
-  color: #409eff !important;
-}
-
-.top-menu-popper .el-menu-item .el-icon {
-  font-size: 14px !important;
-  color: #909399 !important;
-}
-
-.top-menu-popper .el-menu-item:hover .el-icon {
-  color: #409eff !important;
-}
-
-.top-menu-popper .el-divider {
-  margin: 6px 0 !important;
-}
-
 .el-dropdown-menu {
   background: #fff !important;
   border: 1px solid #e4e7ed !important;

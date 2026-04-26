@@ -20,7 +20,7 @@
               :key="obj.type"
               class="object-item"
               :class="{ active: selectedObject === obj.type }"
-              @click="selectObject(obj)"
+              @click="selectObject(obj.type)"
             >
               <el-icon class="object-icon"><component :is="obj.icon" /></el-icon>
               <span class="object-name">{{ obj.name }}</span>
@@ -31,13 +31,13 @@
         <!-- 附加对象 -->
         <div class="object-section">
           <div class="section-title">附加对象</div>
-          <div class="object-grid">
+          <div class="object-grid additional-grid">
             <div
               v-for="obj in additionalObjects"
               :key="obj.type"
               class="object-item"
               :class="{ active: selectedObject === obj.type }"
-              @click="selectObject(obj)"
+              @click="selectObject(obj.type)"
             >
               <el-icon class="object-icon"><component :is="obj.icon" /></el-icon>
               <span class="object-name">{{ obj.name }}</span>
@@ -62,11 +62,11 @@
         <div class="panel-header">选择插入方式</div>
         <div class="insert-methods">
           <div
-            v-for="method in insertMethods"
+            v-for="method in availableMethods"
             :key="method.type"
             class="method-item"
-            :class="{ active: selectedMethod === method.type }"
-            @click="selectMethod(method.type)"
+            :class="{ active: selectedMethod === method.type, disabled: method.disabled }"
+            @click="!method.disabled && selectMethod(method.type)"
           >
             <el-icon class="method-icon"><component :is="method.icon" /></el-icon>
             <span class="method-name">{{ method.name }}</span>
@@ -84,7 +84,7 @@
     <template #footer>
       <div class="dialog-footer">
         <el-button @click="handleClose">关闭</el-button>
-        <el-button type="primary" @click="handleInsert" :disabled="!selectedObject">
+        <el-button type="primary" @click="handleInsert" :disabled="!selectedObject || !selectedMethod">
           插入...
         </el-button>
       </div>
@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { InfoFilled } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
@@ -108,56 +108,113 @@ const dialogVisible = computed({
 })
 
 const selectedObject = ref<string | null>(null)
-const selectedMethod = ref<string>('default')
+const selectedMethod = ref<string | null>(null)
 const centralBody = ref<string>('earth')
 
-// 想定对象列表 - 使用字符串图标名（全局注册）
-const scenarioObjects = [
-  { type: 'advanced_approach', name: '高级接近分析', icon: 'Compass' },
-  { type: 'aircraft', name: '飞机', icon: 'Promotion' },
-  { type: 'area_target', name: '区域目标', icon: 'Location' },
-  { type: 'chain', name: '链路', icon: 'Connection' },
-  { type: 'constellation', name: '集群', icon: 'StarFilled' },
-  { type: 'coverage', name: '覆盖定义', icon: 'Camera' },
-  { type: 'ground_station', name: '地面站', icon: 'OfficeBuilding' },
-  { type: 'vehicle', name: '车辆', icon: 'Van' },
-  { type: 'rocket', name: '火箭', icon: 'Promotion' },
-  { type: 'missile', name: '导弹', icon: 'Aim' },
-  { type: 'planet', name: '行星', icon: 'Moon' },
-  { type: 'satellite', name: '卫星', icon: 'Sunny' },
-  { type: 'satellite_constellation', name: '卫星集群', icon: 'StarFilled' },
-  { type: 'satellite_system', name: '卫星系统', icon: 'Cpu' },
-  { type: 'ship', name: '舰船', icon: 'Ship' },
-  { type: 'star', name: '恒星', icon: 'Sunny' },
-  { type: 'submarine', name: '潜艇', icon: 'Ship' },
+// 对象类型定义
+interface ObjectDefinition {
+  type: string
+  name: string
+  icon: string
+  insertMethods: string[]  // 支持的插入方式
+  special?: string         // 特殊说明
+}
+
+// 想定对象列表
+const scenarioObjects: ObjectDefinition[] = [
+  { type: 'advanced_approach', name: '高级接近分析', icon: 'Compass', insertMethods: ['default'] },
+  { type: 'aircraft', name: '飞机', icon: 'Promotion', insertMethods: ['default'] },
+  { type: 'area_target', name: '区域目标', icon: 'Location', insertMethods: ['default', 'select_country'] },
+  { type: 'chain', name: '链路', icon: 'Connection', insertMethods: ['default'] },
+  { type: 'constellation', name: '集群', icon: 'StarFilled', insertMethods: ['default'] },
+  { type: 'coverage', name: '覆盖定义', icon: 'Camera', insertMethods: ['default'] },
+  { type: 'ground_station', name: '地面站', icon: 'OfficeBuilding', insertMethods: ['default', 'database', 'city_database'] },
+  { type: 'vehicle', name: '车辆', icon: 'Van', insertMethods: ['default'] },
+  { type: 'rocket', name: '火箭', icon: 'Promotion', insertMethods: ['default'] },
+  { type: 'missile', name: '导弹', icon: 'Aim', insertMethods: ['default'] },
+  { type: 'planet', name: '行星', icon: 'Moon', insertMethods: ['default'] },
+  { type: 'satellite', name: '卫星', icon: 'Sunny', insertMethods: ['default', 'database', 'ephemeris_file', 'tle_file', 'orbit_wizard', 'stk_file'] },
+  { type: 'satellite_constellation', name: '卫星集群', icon: 'StarFilled', insertMethods: ['default'] },
+  { type: 'satellite_system', name: '卫星系统', icon: 'Cpu', insertMethods: ['default'] },
+  { type: 'ship', name: '舰船', icon: 'Ship', insertMethods: ['default'] },
+  { type: 'star', name: '恒星', icon: 'Sunny', insertMethods: ['default', 'database'] },
+  { type: 'submarine', name: '潜艇', icon: 'Ship', insertMethods: ['default'] },
 ]
 
 // 附加对象列表
-const additionalObjects = [
-  { type: 'antenna', name: '天线', icon: 'Connection' },
-  { type: 'factor', name: '品质因子', icon: 'Timer' },
-  { type: 'receiver', name: '接收器', icon: 'Headset' },
-  { type: 'sensor', name: '传感器', icon: 'Camera' },
-  { type: 'transmitter', name: '发射器', icon: 'Notification' },
+const additionalObjects: ObjectDefinition[] = [
+  { type: 'antenna', name: '天线', icon: 'Connection', insertMethods: ['default'], special: '需选择父对象' },
+  { type: 'factor', name: '品质因子', icon: 'Timer', insertMethods: ['default'], special: '需绑定覆盖定义对象' },
+  { type: 'receiver', name: '接收器', icon: 'Headset', insertMethods: ['default'], special: '需选择父对象' },
+  { type: 'sensor', name: '传感器', icon: 'Camera', insertMethods: ['default'], special: '需选择父对象' },
+  { type: 'transmitter', name: '发射器', icon: 'Notification', insertMethods: ['default'], special: '需选择父对象' },
 ]
 
-// 插入方式列表
-const insertMethods = [
-  { type: 'tle_file', name: '从编目文件(TLE/CTLE/AOE)', icon: 'Document', desc: '从TLE轨道参数文件导入卫星对象' },
-  { type: 'ephemeris_file', name: '从外部星历文件', icon: 'Document', desc: '从外部星历数据文件导入对象' },
-  { type: 'stk_file', name: '从STK文件', icon: 'Document', desc: '从STK场景文件导入对象' },
-  { type: 'database', name: '从数据库', icon: 'Coin', desc: '从卫星数据库查询并导入对象' },
+// 所有插入方式定义
+const allInsertMethods = [
   { type: 'default', name: '插入默认类型', icon: 'Plus', desc: '创建一个默认配置的对象' },
+  { type: 'database', name: '从数据库', icon: 'Coin', desc: '从卫星数据库查询并导入对象' },
+  { type: 'tle_file', name: '从TLE文件', icon: 'Document', desc: '从TLE轨道参数文件导入卫星对象' },
+  { type: 'ephemeris_file', name: '从外部星历文件', icon: 'Document', desc: '从外部星历数据文件导入对象' },
+  { type: 'stk_file', name: '从STK文件导入', icon: 'Document', desc: '从STK场景文件导入对象' },
   { type: 'orbit_wizard', name: '轨道生成向导', icon: 'Setting', desc: '通过轨道参数向导创建卫星' },
+  { type: 'city_database', name: '从城市数据库', icon: 'OfficeBuilding', desc: '从城市数据库选择地面站位置' },
+  { type: 'select_country', name: '选择国家和地区', icon: 'Location', desc: '选择国家或地区创建区域目标' },
 ]
 
-const currentMethodDesc = computed(() => {
-  const method = insertMethods.find(m => m.type === selectedMethod.value)
-  return method?.desc || ''
+// 根据选中对象动态计算可用插入方式
+const availableMethods = computed(() => {
+  if (!selectedObject.value) {
+    return allInsertMethods.map(m => ({ ...m, disabled: true }))
+  }
+  
+  const allObjects = [...scenarioObjects, ...additionalObjects]
+  const obj = allObjects.find(o => o.type === selectedObject.value)
+  
+  if (!obj) {
+    return allInsertMethods.map(m => ({ ...m, disabled: true }))
+  }
+  
+  return allInsertMethods.map(method => ({
+    ...method,
+    disabled: !obj.insertMethods.includes(method.type)
+  }))
 })
 
-function selectObject(obj: any) {
-  selectedObject.value = obj.type
+// 当前方式说明
+const currentMethodDesc = computed(() => {
+  if (!selectedObject.value || !selectedMethod.value) return ''
+  
+  const allObjects = [...scenarioObjects, ...additionalObjects]
+  const obj = allObjects.find(o => o.type === selectedObject.value)
+  const method = allInsertMethods.find(m => m.type === selectedMethod.value)
+  
+  let desc = method?.desc || ''
+  
+  // 添加特殊说明
+  if (obj?.special) {
+    desc += `（${obj.special}）`
+  }
+  
+  return desc
+})
+
+// 监听对象选择变化，重置插入方式
+watch(selectedObject, (newType) => {
+  if (newType) {
+    const allObjects = [...scenarioObjects, ...additionalObjects]
+    const obj = allObjects.find(o => o.type === newType)
+    // 默认选择第一个可用方式
+    if (obj && obj.insertMethods.length > 0) {
+      selectedMethod.value = obj.insertMethods[0]
+    }
+  } else {
+    selectedMethod.value = null
+  }
+})
+
+function selectObject(type: string) {
+  selectedObject.value = type
 }
 
 function selectMethod(method: string) {
@@ -165,24 +222,29 @@ function selectMethod(method: string) {
 }
 
 function handleInsert() {
-  if (!selectedObject.value) {
-    ElMessage.warning('请选择要插入的对象类型')
+  if (!selectedObject.value || !selectedMethod.value) {
+    ElMessage.warning('请选择对象类型和插入方式')
     return
   }
 
-  // 根据插入方式执行不同逻辑
+  const allObjects = [...scenarioObjects, ...additionalObjects]
+  const obj = allObjects.find(o => o.type === selectedObject.value)
+  
   switch (selectedMethod.value) {
     case 'default':
       insertDefaultObject()
       break
+    case 'database':
+    case 'city_database':
+    case 'select_country':
     case 'tle_file':
-      ElMessage.info('TLE文件导入功能开发中...')
-      break
+    case 'ephemeris_file':
+    case 'stk_file':
     case 'orbit_wizard':
-      ElMessage.info('轨道生成向导功能开发中...')
+      ElMessage.info(`${selectedMethod.value} 功能开发中...`)
       break
     default:
-      ElMessage.info(`${selectedMethod.value} 功能开发中...`)
+      ElMessage.info('功能开发中...')
   }
 }
 
@@ -213,7 +275,7 @@ function getObjectName(type: string): string {
 
 function handleClose() {
   selectedObject.value = null
-  selectedMethod.value = 'default'
+  selectedMethod.value = null
   centralBody.value = 'earth'
   uiStore.closeInsertDialog()
 }
@@ -264,6 +326,10 @@ function handleClose() {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
+}
+
+.additional-grid {
+  grid-template-columns: repeat(3, 1fr);
 }
 
 .object-item {
@@ -350,7 +416,7 @@ function handleClose() {
   border: 1px solid #e4e7ed;
 }
 
-.method-item:hover {
+.method-item:hover:not(.disabled) {
   background: #ecf5ff;
   border-color: #b3d8ff;
 }
@@ -364,6 +430,12 @@ function handleClose() {
 .method-item.active .method-icon,
 .method-item.active .method-name {
   color: #fff;
+}
+
+.method-item.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  background: #f5f7fa;
 }
 
 .method-icon {

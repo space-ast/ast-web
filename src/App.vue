@@ -15,7 +15,7 @@
       </div>
       
       <!-- 中间 Cesium 3D 视图 -->
-      <CesiumViewer />
+      <CesiumViewer @cesium-ready="onCesiumReady" />
       
       <!-- 右侧：面板 + 图标导航栏 -->
       <div class="right-section" :style="{ width: rightSectionWidth + 'px' }">
@@ -35,6 +35,7 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue'
 import { useUIStore, PANEL_CONFIG } from './stores/uiStore'
+import { useObjectStore } from './stores/objectStore'
 import { eventBus, SystemEvents } from './core/EventBus'
 import TopMenu from './components/TopMenu.vue'
 import LeftSideNav from './components/LeftSideNav.vue'
@@ -52,9 +53,15 @@ import PropertiesPanel from './components/PropertiesPanel.vue'
 import HelpPanel from './components/HelpPanel.vue'
 
 const uiStore = useUIStore()
+const objectStore = useObjectStore()
 
 function handleOpenInsertDialog() {
   uiStore.openInsertDialog()
+}
+
+// Cesium 初始化完成后加载模拟数据
+function onCesiumReady() {
+  objectStore.initMockData()
 }
 
 // 计算左侧区域宽度

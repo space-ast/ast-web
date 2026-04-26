@@ -19,7 +19,7 @@
         :ellipsis="false"
         @select="handleSelect"
       >
-        <el-sub-menu index="insert">
+        <el-sub-menu index="insert" popper-class="top-menu-popper">
           <template #title>
             <el-icon><Plus /></el-icon>
             <span>插入</span>
@@ -46,7 +46,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="edit">
+        <el-sub-menu index="edit" popper-class="top-menu-popper">
           <template #title>
             <el-icon><Edit /></el-icon>
             <span>编辑</span>
@@ -69,7 +69,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="view">
+        <el-sub-menu index="view" popper-class="top-menu-popper">
           <template #title>
             <el-icon><View /></el-icon>
             <span>视图</span>
@@ -93,7 +93,7 @@
           </el-menu-item>
         </el-sub-menu>
 
-        <el-sub-menu index="analysis">
+        <el-sub-menu index="analysis" popper-class="top-menu-popper">
           <template #title>
             <el-icon><DataAnalysis /></el-icon>
             <span>分析</span>
@@ -101,10 +101,6 @@
           <el-menu-item index="analysis-ai">
             <el-icon><Cpu /></el-icon>
             <span>AI任务分析</span>
-          </el-menu-item>
-          <el-menu-item index="analysis-orbit">
-            <el-icon><Orbit /></el-icon>
-            <span>轨道计算</span>
           </el-menu-item>
           <el-menu-item index="analysis-coverage">
             <el-icon><MapLocation /></el-icon>
@@ -121,7 +117,7 @@
 
     <!-- 快捷操作区 -->
     <div class="quick-actions">
-      <el-tooltip content="全局搜索" placement="bottom">
+      <el-tooltip content="搜索" placement="bottom">
         <el-button circle size="small" @click="handleSearch">
           <el-icon><Search /></el-icon>
         </el-button>
@@ -207,16 +203,16 @@ const toggleRightPanel = () => {
 }
 
 const handleSearch = () => {
-  ElMessage.info('全局搜索功能开发中...')
+  ElMessage.info('搜索功能开发中...')
 }
 
 const handleNotification = () => {
   notificationCount.value = 0
-  ElMessage.info('通知中心功能开发中...')
+  ElMessage.info('通知中心开发中...')
 }
 
 const handleHelp = () => {
-  ElMessage.info('帮助文档功能开发中...')
+  ElMessage.info('帮助文档开发中...')
 }
 
 const handleSettingCommand = (command: string) => {
@@ -226,10 +222,10 @@ const handleSettingCommand = (command: string) => {
       ElMessage.success('布局已重置')
       break
     case 'theme':
-      ElMessage.info('主题设置功能开发中...')
+      ElMessage.info('主题设置开发中...')
       break
     case 'about':
-      ElMessage.info('AST Space v1.0.0 - AI原生航天任务分析平台')
+      ElMessage.info('AST Space v1.0.0')
       break
   }
 }
@@ -247,7 +243,6 @@ const handleSettingCommand = (command: string) => {
   z-index: 1000;
 }
 
-/* 品牌区域 */
 .brand-section {
   display: flex;
   align-items: center;
@@ -282,10 +277,8 @@ const handleSettingCommand = (command: string) => {
 .brand-subtitle {
   font-size: 10px;
   color: #909399;
-  margin-top: 1px;
 }
 
-/* 主导航 */
 .main-nav {
   flex: 1;
   display: flex;
@@ -317,60 +310,11 @@ const handleSettingCommand = (command: string) => {
   color: #409eff;
 }
 
-.main-nav :deep(.el-menu-item.is-active) {
-  color: #409eff;
+/* 隐藏下拉箭头 */
+.main-nav :deep(.el-sub-menu__icon-arrow) {
+  display: none !important;
 }
 
-/* 下拉菜单箭头 */
-.main-nav :deep(.el-sub-menu__title .el-sub-menu__icon-arrow) {
-  margin-left: 4px;
-  font-size: 12px;
-  color: #c0c4cc;
-}
-
-.main-nav :deep(.el-sub-menu.is-active .el-sub-menu__icon-arrow) {
-  color: #409eff;
-}
-
-/* 下拉菜单面板 */
-:deep(.el-menu--popup) {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 6px;
-  padding: 6px 0;
-  min-width: 160px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-
-:deep(.el-menu--popup .el-menu-item) {
-  color: #606266;
-  height: 36px;
-  line-height: 36px;
-  padding: 0 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-:deep(.el-menu--popup .el-menu-item:hover) {
-  background: #f5f7fa;
-  color: #409eff;
-}
-
-:deep(.el-menu--popup .el-menu-item .el-icon) {
-  font-size: 14px;
-  color: #909399;
-}
-
-:deep(.el-menu--popup .el-menu-item:hover .el-icon) {
-  color: #409eff;
-}
-
-:deep(.el-menu--popup .el-divider) {
-  margin: 6px 0;
-}
-
-/* 快捷操作区 */
 .quick-actions {
   display: flex;
   align-items: center;
@@ -403,7 +347,6 @@ const handleSettingCommand = (command: string) => {
   margin: 0 2px;
 }
 
-/* Badge */
 .quick-actions :deep(.el-badge__content) {
   background: #f56c6c;
   border: none;
@@ -412,36 +355,70 @@ const handleSettingCommand = (command: string) => {
   line-height: 14px;
   padding: 0 4px;
 }
+</style>
 
-/* Dropdown */
-:deep(.el-dropdown-menu) {
-  background: #fff;
-  border: 1px solid #e4e7ed;
-  border-radius: 6px;
-  padding: 6px 0;
-  min-width: 140px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+<!-- 全局样式，控制下拉菜单 -->
+<style>
+.top-menu-popper {
+  background: #fff !important;
+  border: 1px solid #e4e7ed !important;
+  border-radius: 6px !important;
+  padding: 6px 0 !important;
+  min-width: 160px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
 }
 
-:deep(.el-dropdown-menu__item) {
-  color: #606266;
-  padding: 8px 14px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.top-menu-popper .el-menu-item {
+  color: #606266 !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  padding: 0 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
 }
 
-:deep(.el-dropdown-menu__item:hover) {
-  background: #f5f7fa;
-  color: #409eff;
+.top-menu-popper .el-menu-item:hover {
+  background: #f5f7fa !important;
+  color: #409eff !important;
 }
 
-:deep(.el-dropdown-menu__item .el-icon) {
-  font-size: 14px;
-  color: #909399;
+.top-menu-popper .el-menu-item .el-icon {
+  font-size: 14px !important;
+  color: #909399 !important;
 }
 
-:deep(.el-dropdown-menu__item:hover .el-icon) {
-  color: #409eff;
+.top-menu-popper .el-menu-item:hover .el-icon {
+  color: #409eff !important;
+}
+
+.top-menu-popper .el-divider {
+  margin: 6px 0 !important;
+}
+
+.el-dropdown-menu {
+  background: #fff !important;
+  border: 1px solid #e4e7ed !important;
+  border-radius: 6px !important;
+  padding: 6px 0 !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
+}
+
+.el-dropdown-menu__item {
+  color: #606266 !important;
+  padding: 8px 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 8px !important;
+}
+
+.el-dropdown-menu__item:hover {
+  background: #f5f7fa !important;
+  color: #409eff !important;
+}
+
+.el-dropdown-menu__item .el-icon {
+  font-size: 14px !important;
+  color: #909399 !important;
 }
 </style>

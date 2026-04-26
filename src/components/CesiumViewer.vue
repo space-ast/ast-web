@@ -15,13 +15,9 @@
       <el-divider direction="vertical" />
       
       <el-button-group>
-        <el-button size="small" @click="setImagery('osm')" :type="currentImagery === 'osm' ? 'primary' : ''" title="街道图">街道图</el-button>
-        <el-button size="small" @click="setImagery('dark')" :type="currentImagery === 'dark' ? 'primary' : ''" title="深色图">深色图</el-button>
+        <el-button size="small" @click="setImagery('osm')" :type="currentImagery === 'osm' ? 'primary' : ''">街道图</el-button>
+        <el-button size="small" @click="setImagery('dark')" :type="currentImagery === 'dark' ? 'primary' : ''">深色图</el-button>
       </el-button-group>
-      
-      <el-divider direction="vertical" />
-      
-      <el-button size="small" @click="toggleOrbits" :type="showOrbits ? 'primary' : ''" title="显示轨道">轨道</el-button>
     </div>
     
     <div v-if="loading" class="loading-overlay">
@@ -37,7 +33,6 @@ import { ElMessage } from 'element-plus'
 import { HomeFilled, FullScreen, Loading } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { eventBus, SystemEvents } from '../core/EventBus'
-import type { SpaceObject } from '../core/ObjectBase'
 
 const emit = defineEmits<{
   (e: 'cesium-ready'): void
@@ -47,12 +42,54 @@ const objectStore = useObjectStore()
 const cesiumContainer = ref<HTMLElement | null>(null)
 const loading = ref(true)
 const currentImagery = ref('osm')
-const showOrbits = ref(false)
+
 let viewer: any = null
 
-onMounted(() => { initCesium() })
-onUnmounted(() => { 
-  if (viewer) { viewer.destroy(); viewer = null }
+// 对象类型颜色映射
+const typeColors: Record<string, string> = {
+  'satellite': '#409eff',
+  'ground_station': '#e6a23c',
+  'ship': '#67c23a',
+  'aircraft': '#f56c6c',
+  'missile': '#909399',
+  'rocket': '#b37feb',
+  'sensor': '#13c2c2',
+  'antenna': '#faad14',
+  'area_target': '#eb2f96',
+  'receiver': '#722ed1',
+  'transmitter': '#52c41a',
+  'celestial_body': '#1890ff',
+  'planet': '#4fc3f7',
+  'star': '#ffd700',
+}
+
+// 对象类型大小映射
+const typeSizes: Record<string, number> = {
+  'satellite': 10,
+  'ground_station': 12,
+  'ship': 8,
+  'aircraft': 8,
+  'missile': 6,
+  'rocket': 10,
+  'sensor': 6,
+  'antenna': 6,
+  'area_target': 14,
+  'receiver': 5,
+  'transmitter': 5,
+  'celestial_body': 20,
+  'planet': 15,
+  'star': 18,
+}
+
+// 地面对象类型
+const groundTypes = ['ground_station', 'ship', 'missile', 'rocket', 'area_target', 'vehicle', 'submarine']
+
+onMounted(() => initCesium())
+onUnmounted(() => {
+  if (viewer) {
+    viewer.destroy()
+    viewer = null
+  }
   eventBus.off(SystemEvents.OBJECT_CREATED)
   eventBus.off(SystemEvents.OBJECT_DELETED)
   eventBus.off(SystemEvents.OBJECT_UPDATED)
@@ -66,48 +103,51 @@ function initCesium() {
   viewer = new Cesium.Viewer('cesiumContainer', {
     terrainProvider: new Cesium.EllipsoidTerrainProvider({}),
     baseLayerPicker: false,
-    imageryProvider: new Cesium.UrlTemplateImageryProvider({ 
-      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', 
-      credit: '© OpenStreetMap contributors', 
-      subdomains: ['a', 'b', 'c'] 
+    imageryProvider: new Cesium.UrlTemplateImageryProvider({
+      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      credit: '© OpenStreetMap',
+      subdomains: ['a', 'b', 'c']
     }),
-    timeline: false, 
-    animation: false, 
-    sceneModePicker: false, 
-    navigationHelpButton: false, 
-    homeButton: false, 
-    fullscreenButton: false, 
-    infoBox: true, 
-    selectionIndicator: true, 
-    shadows: false, 
+    timeline: false,
+    animation: false,
+    sceneModePicker: false,
+    navigationHelpButton: false,
+    homeButton: false,
+    fullscreenButton: false,
+    infoBox: true,
+    selectionIndicator: true,
+    shadows: false,
     shouldAnimate: true,
   })
-  
+
   viewer.scene.globe.enableLighting = false
   viewer.scene.fog.enabled = true
-  viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#0a0a0a')
-  viewer.scene.screenSpaceCameraController.enablePick = true
+  viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#1a1a2e')
   
-  viewer.camera.setView({ 
-    destination: Cesium.Cartesian3.fromDegrees(116.4, 30.0, 20000000), 
-    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 } 
+  viewer.camera.setView({
+    destination: Cesium.Cartesian3.fromDegrees(116.4, 30.0, 20000000),
+    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 }
   })
-  
+
+  // 设置点击处理
   setupClickHandler()
-  setupObjectListeners()
+  
+  // 设置事件监听 - 同步对象树操作
+  setupEventListeners()
   
   loading.value = false
-  
-  // 通知父组件 Cesium 已就绪
   emit('cesium-ready')
+  
+  console.log('[CesiumViewer] 初始化完成')
 }
 
+// 点击处理
 function setupClickHandler() {
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas)
   handler.setInputAction((movement: any) => {
     const picked = viewer.scene.pick(movement.position)
     if (Cesium.defined(picked) && picked.id) {
-      const entityId = picked.id.id || picked.id
+      const entityId = typeof picked.id === 'string' ? picked.id : picked.id.id
       objectStore.selectObject(entityId)
     } else {
       objectStore.selectObject(null)
@@ -115,157 +155,137 @@ function setupClickHandler() {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK)
 }
 
-function setupObjectListeners() {
-  eventBus.on(SystemEvents.OBJECT_CREATED, (obj: SpaceObject) => addEntity(obj))
-  eventBus.on(SystemEvents.OBJECT_DELETED, (id: string) => { 
-    viewer.entities.removeById(id) 
+// 事件监听 - 核心同步逻辑
+function setupEventListeners() {
+  // 监听：对象创建 -> 在地图上添加实体
+  eventBus.on(SystemEvents.OBJECT_CREATED, (data: any) => {
+    addEntity(data)
   })
-  eventBus.on(SystemEvents.OBJECT_UPDATED, (obj: SpaceObject) => updateEntity(obj))
-  eventBus.on(SystemEvents.CESIUM_FLYTO, (obj: SpaceObject) => flyToObject(obj))
-  eventBus.on(SystemEvents.OBJECT_SELECTED, (obj: SpaceObject | null) => highlightEntity(obj))
+
+  // 监听：对象删除 -> 从地图上移除实体
+  eventBus.on(SystemEvents.OBJECT_DELETED, (id: string) => {
+    viewer.entities.removeById(id)
+    console.log(`[Cesium] 删除实体: ${id}`)
+  })
+
+  // 监听：对象更新 -> 更新地图上的实体
+  eventBus.on(SystemEvents.OBJECT_UPDATED, (data: any) => {
+    updateEntity(data)
+  })
+
+  // 监听：飞行到对象
+  eventBus.on(SystemEvents.CESIUM_FLYTO, (data: any) => {
+    if (data?.position) {
+      flyToPosition(data.position)
+    }
+  })
+
+  // 监听：高亮对象
+  eventBus.on(SystemEvents.OBJECT_SELECTED, (data: any) => {
+    highlightEntity(data?.id || null)
+  })
 }
 
-function getObjectColor(type: string): string {
-  const colorMap: Record<string, string> = {
-    'satellite': '#409eff',
-    'ground_station': '#e6a23c',
-    'ship': '#67c23a',
-    'aircraft': '#f56c6c',
-    'missile': '#909399',
-    'rocket': '#b37feb',
-    'sensor': '#13c2c2',
-    'antenna': '#faad14',
-    'area_target': '#eb2f96',
-    'receiver': '#722ed1',
-    'transmitter': '#52c41a',
-    'celestial_body': '#1890ff',
-  }
-  return colorMap[type] || '#606266'
-}
+// 添加实体到地图
+function addEntity(data: { id: string; type: string; name: string; position: any }) {
+  if (viewer.entities.getById(data.id)) return
 
-function getObjectSize(type: string): number {
-  const sizeMap: Record<string, number> = {
-    'satellite': 10,
-    'ground_station': 12,
-    'ship': 8,
-    'aircraft': 8,
-    'missile': 6,
-    'rocket': 10,
-    'sensor': 6,
-    'antenna': 6,
-    'area_target': 14,
-    'receiver': 5,
-    'transmitter': 5,
-    'celestial_body': 20,
-  }
-  return sizeMap[type] || 8
-}
+  const color = Cesium.Color.fromCssColorString(typeColors[data.type] || '#606266')
+  const size = typeSizes[data.type] || 8
+  const isGround = groundTypes.includes(data.type)
+  const heightRef = isGround ? Cesium.HeightReference.CLAMP_TO_GROUND : Cesium.HeightReference.NONE
 
-function addEntity(obj: SpaceObject) {
-  if (viewer.entities.getById(obj.id)) return
-  
-  const colorStr = getObjectColor(obj.type)
-  const color = Cesium.Color.fromCssColorString(colorStr)
-  const size = getObjectSize(obj.type)
-  
   const position = Cesium.Cartesian3.fromDegrees(
-    obj.position.longitude, 
-    obj.position.latitude, 
-    obj.position.altitude
+    data.position.longitude,
+    data.position.latitude,
+    data.position.altitude
   )
-  
-  const entityOptions: any = {
-    id: obj.id,
-    name: obj.name,
+
+  viewer.entities.add({
+    id: data.id,
+    name: data.name,
     position: position,
-    description: `<div style="font-family: sans-serif;">
-      <h4 style="margin: 0 0 8px 0;">${obj.name}</h4>
-      <p style="margin: 4px 0; color: #666;">类型: ${obj.type}</p>
-      <p style="margin: 4px 0; color: #666;">经度: ${obj.position.longitude.toFixed(2)}°</p>
-      <p style="margin: 4px 0; color: #666;">纬度: ${obj.position.latitude.toFixed(2)}°</p>
-      <p style="margin: 4px 0; color: #666;">高度: ${(obj.position.altitude / 1000).toFixed(1)} km</p>
-    </div>`
-  }
-  
-  // 地面对象使用 CLAMP_TO_GROUND
-  const isGroundObject = ['ground_station', 'ship', 'missile', 'rocket', 'area_target'].includes(obj.type)
-  const heightReference = isGroundObject ? Cesium.HeightReference.CLAMP_TO_GROUND : Cesium.HeightReference.NONE
-  
-  entityOptions.point = {
-    pixelSize: size,
-    color: color,
-    outlineColor: Cesium.Color.WHITE,
-    outlineWidth: 2,
-    heightReference: heightReference,
-    disableDepthTestDistance: Number.POSITIVE_INFINITY
-  }
-  
-  entityOptions.label = {
-    text: obj.name,
-    font: '12px sans-serif',
-    fillColor: Cesium.Color.WHITE,
-    outlineColor: Cesium.Color.BLACK,
-    outlineWidth: 2,
-    style: Cesium.LabelStyle.FILL_AND_OUTLINE,
-    verticalOrigin: Cesium.VerticalOrigin.TOP,
-    pixelOffset: new Cesium.Cartesian2(0, 12),
-    show: true,
-    heightReference: heightReference,
-    disableDepthTestDistance: Number.POSITIVE_INFINITY,
-    scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.5e7, 0.3)
-  }
-  
-  viewer.entities.add(entityOptions)
+    point: {
+      pixelSize: size,
+      color: color,
+      outlineColor: Cesium.Color.WHITE,
+      outlineWidth: 2,
+      heightReference: heightRef,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY
+    },
+    label: {
+      text: data.name,
+      font: '12px sans-serif',
+      fillColor: Cesium.Color.WHITE,
+      outlineColor: Cesium.Color.BLACK,
+      outlineWidth: 2,
+      style: Cesium.LabelStyle.FILL_AND_OUTLINE,
+      verticalOrigin: Cesium.VerticalOrigin.TOP,
+      pixelOffset: new Cesium.Cartesian2(0, 14),
+      heightReference: heightRef,
+      disableDepthTestDistance: Number.POSITIVE_INFINITY,
+      scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.5e7, 0.3)
+    }
+  })
+
+  console.log(`[Cesium] 添加实体: ${data.name}`)
 }
 
-function updateEntity(obj: SpaceObject) {
-  const entity = viewer.entities.getById(obj.id)
-  if (entity) {
-    entity.position = Cesium.Cartesian3.fromDegrees(
-      obj.position.longitude, 
-      obj.position.latitude, 
-      obj.position.altitude
-    )
-    entity.name = obj.name
-    if (entity.label) entity.label.text = obj.name
-  } else {
-    addEntity(obj)
+// 更新地图上的实体
+function updateEntity(data: { id: string; name: string; position: any }) {
+  const entity = viewer.entities.getById(data.id)
+  if (!entity) {
+    addEntity(data as any)
+    return
   }
+
+  entity.name = data.name
+  entity.position = Cesium.Cartesian3.fromDegrees(
+    data.position.longitude,
+    data.position.latitude,
+    data.position.altitude
+  )
+  if (entity.label) {
+    entity.label.text = data.name
+  }
+  
+  console.log(`[Cesium] 更新实体: ${data.name}`)
 }
 
-function flyToObject(obj: SpaceObject) {
+// 飞行到指定位置
+function flyToPosition(position: { longitude: number; latitude: number; altitude: number }) {
   viewer.camera.flyTo({
     destination: Cesium.Cartesian3.fromDegrees(
-      obj.position.longitude, 
-      obj.position.latitude, 
-      obj.position.altitude
+      position.longitude,
+      position.latitude,
+      position.altitude
     ),
     duration: 1.0,
-    offset: new Cesium.HeadingPitchRange(
-      Cesium.Math.toRadians(0), 
-      Cesium.Math.toRadians(-45), 
-      Math.max(obj.position.altitude * 0.5, 10000)
-    )
+    offset: new Cesium.HeadingPitchRange(0, -Math.PI / 4, Math.max(position.altitude * 0.5, 50000))
   })
 }
 
-function highlightEntity(obj: SpaceObject | null) {
+// 高亮实体
+function highlightEntity(entityId: string | null) {
+  // 重置所有实体
   viewer.entities.values.forEach((entity: any) => {
     if (entity.point) {
       entity.point.outlineWidth = 2
       entity.point.outlineColor = Cesium.Color.WHITE
     }
   })
-  
-  if (obj) {
-    const entity = viewer.entities.getById(obj.id)
-    if (entity && entity.point) {
+
+  // 高亮选中实体
+  if (entityId) {
+    const entity = viewer.entities.getById(entityId)
+    if (entity?.point) {
       entity.point.outlineWidth = 4
       entity.point.outlineColor = Cesium.Color.YELLOW
     }
   }
 }
 
+// 工具栏操作
 function handleResetView() {
   viewer.camera.setView({
     destination: Cesium.Cartesian3.fromDegrees(116.4, 30.0, 20000000),
@@ -287,28 +307,19 @@ function setImagery(type: string) {
   currentImagery.value = type
   viewer.imageryLayers.removeAll()
   
-  if (type === 'osm') {
-    viewer.imageryLayers.addImageryProvider(
-      new Cesium.UrlTemplateImageryProvider({
-        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        credit: '© OpenStreetMap contributors',
-        subdomains: ['a', 'b', 'c']
-      })
-    )
-  } else if (type === 'dark') {
-    viewer.imageryLayers.addImageryProvider(
-      new Cesium.UrlTemplateImageryProvider({
+  const provider = type === 'dark'
+    ? new Cesium.UrlTemplateImageryProvider({
         url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
         credit: '© CARTO',
         subdomains: ['a', 'b', 'c', 'd']
       })
-    )
-  }
-}
-
-function toggleOrbits() {
-  showOrbits.value = !showOrbits.value
-  ElMessage.info(showOrbits.value ? '已显示轨道' : '已隐藏轨道')
+    : new Cesium.UrlTemplateImageryProvider({
+        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+        credit: '© OpenStreetMap',
+        subdomains: ['a', 'b', 'c']
+      })
+  
+  viewer.imageryLayers.addImageryProvider(provider)
 }
 </script>
 
@@ -333,7 +344,7 @@ function toggleOrbits() {
   align-items: center;
   gap: 8px;
   padding: 8px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.95);
   border-radius: 4px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
   z-index: 1000;
@@ -341,15 +352,12 @@ function toggleOrbits() {
 
 .loading-overlay {
   position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
+  inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.7);
+  background: rgba(26, 26, 46, 0.9);
   color: #fff;
   gap: 12px;
   z-index: 2000;

@@ -1,22 +1,23 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type { SpaceObjectOptions, SpaceObjectBase } from '../core/ObjectBase'
 import { SpaceObject } from '../core/ObjectBase'
 import { objectRegistry } from '../core/ObjectRegistry'
 import { eventBus, SystemEvents } from '../core/EventBus'
 
 export const useObjectStore = defineStore('objects', () => {
-  const objects = ref(new Map<string, SpaceObject>())
+  // ============ 状态 ============
+  const objects = ref<Map<string, SpaceObject>>(new Map())
   const selectedObjectId = ref<string | null>(null)
-  const centralBody = ref<SpaceObject | null>(null)
 
+  // ============ 计算属性 ============
   const objectList = computed(() => Array.from(objects.value.values()))
   const objectCount = computed(() => objects.value.size)
   
   const selectedObject = computed(() => 
     selectedObjectId.value ? objects.value.get(selectedObjectId.value) || null : null
   )
-  
+
+  // 按类型分组的对象
   const objectsByType = computed(() => {
     const grouped: Record<string, SpaceObject[]> = {}
     objectList.value.forEach(obj => {
@@ -26,26 +27,8 @@ export const useObjectStore = defineStore('objects', () => {
     return grouped
   })
 
-  // 树形数据，按类型分组
+  // 树形数据 - 给 ObjectTree 使用
   const treeData = computed(() => {
-    const typeGroups: Record<string, any[]> = {}
-    
-    objectList.value.forEach(obj => {
-      const type = obj.type || 'other'
-      if (!typeGroups[type]) typeGroups[type] = []
-      typeGroups[type].push({
-        id: obj.id,
-        label: obj.name,
-        type: obj.type,
-        status: obj.metadata?.status || '正常',
-        children: obj.children?.map((childId: string) => {
-          const child = objects.value.get(childId)
-          return child ? { id: child.id, label: child.name, type: child.type } : null
-        }).filter(Boolean) || []
-      })
-    })
-
-    // 按类型生成树节点
     const typeLabels: Record<string, string> = {
       'satellite': '卫星',
       'ground_station': '地面站',
@@ -57,85 +40,138 @@ export const useObjectStore = defineStore('objects', () => {
       'antenna': '天线',
       'receiver': '接收器',
       'transmitter': '发射器',
-      'constellation': '星座',
-      'celestial_body': '天体',
       'area_target': '区域目标',
+      'celestial_body': '天体',
+      'planet': '行星',
+      'star': '恒星',
+      'vehicle': '车辆',
+      'submarine': '潜艇',
+      'constellation': '星座',
       'coverage': '覆盖定义',
+      'advanced_approach': '高级接近分析',
+      'chain': '链路',
+      'satellite_constellation': '卫星集群',
+      'satellite_system': '卫星系统',
     }
 
-    return Object.entries(typeGroups).map(([type, items]) => ({
-      id: `group-${type}`,
-      label: `${typeLabels[type] || type} (${items.length})`,
-      type: type,
-      children: items
+    const groups: Record<string, { id: string; label: string; type: string; children: any[] }> = {}
+    
+    objectList.value.forEach(obj => {
+      const type = obj.type
+      if (!groups[type]) {
+        groups[type] = {
+          id: `group-${type}`,
+          label: `${typeLabels[type] || type}`,
+          type: type,
+          children: []
+        }
+      }
+      groups[type].children.push({
+        id: obj.id,
+        label: obj.name,
+        type: obj.type,
+        status: obj.status || '正常',
+        position: obj.position
+      })
+    })
+
+    // 添加数量统计
+    return Object.values(groups).map(group => ({
+      ...group,
+      label: `${group.label} (${group.children.length})`
     }))
   })
 
-  function createObject(type: string, options?: Partial<SpaceObjectOptions>): SpaceObject {
+  // ============ 增：创建对象 ============
+  function createObject(type: string, options?: {
+    name?: string
+    position?: { longitude: number; latitude: number; altitude: number }
+    metadata?: Record<string, any>
+    status?: string
+  }): SpaceObject {
     const obj = objectRegistry.createObject(type, options)
     objects.value.set(obj.id, obj)
-    if (obj.type === 'celestial_body' && !centralBody.value) {
-      centralBody.value = obj
-    }
-    eventBus.emit(SystemEvents.OBJECT_CREATED, obj)
+    
+    // 发出创建事件 - Cesium 会监听并创建实体
+    eventBus.emit(SystemEvents.OBJECT_CREATED, {
+      id: obj.id,
+      type: obj.type,
+      name: obj.name,
+      position: obj.position,
+      metadata: obj.metadata,
+      status: obj.status
+    })
+    
+    console.log(`[ObjectStore] 创建对象: ${obj.name} (${obj.type})`)
     return obj
   }
 
+  // ============ 删：删除对象 ============
+  function deleteObject(id: string): boolean {
+    const obj = objects.value.get(id)
+    if (!obj) return false
+
+    // 递归删除子对象
+    obj.children?.forEach(childId => deleteObject(childId))
+
+    // 从父对象中移除
+    if (obj.parentId) {
+      const parent = objects.value.get(obj.parentId)
+      parent?.removeChild(id)
+    }
+
+    // 从 Map 中删除
+    objects.value.delete(id)
+
+    // 清除选中状态
+    if (selectedObjectId.value === id) {
+      selectedObjectId.value = null
+    }
+
+    // 发出删除事件 - Cesium 会监听并删除实体
+    eventBus.emit(SystemEvents.OBJECT_DELETED, id)
+    
+    console.log(`[ObjectStore] 删除对象: ${obj.name}`)
+    return true
+  }
+
+  // 别名
   function removeObject(id: string): boolean {
     return deleteObject(id)
   }
 
-  function deleteObject(id: string): boolean {
+  // ============ 改：更新对象 ============
+  function updateObject(id: string, updates: {
+    name?: string
+    position?: { longitude: number; latitude: number; altitude: number }
+    metadata?: Record<string, any>
+    status?: string
+  }): boolean {
     const obj = objects.value.get(id)
     if (!obj) return false
-    obj.children.forEach(childId => deleteObject(childId))
-    if (obj.parentId) {
-      const parent = objects.value.get(obj.parentId)
-      if (parent) parent.removeChild(id)
-    }
-    if (centralBody.value && obj.id === centralBody.value.id) {
-      centralBody.value = null
-    }
-    if (selectedObjectId.value === id) {
-      selectedObjectId.value = null
-    }
-    objects.value.delete(id)
-    eventBus.emit(SystemEvents.OBJECT_DELETED, id)
-    return true
-  }
 
-  function updateObject(id: string, updates: Partial<SpaceObjectBase>): boolean {
-    const obj = objects.value.get(id)
-    if (!obj) return false
-    obj.update(updates)
-    eventBus.emit(SystemEvents.OBJECT_UPDATED, obj)
-    return true
-  }
+    // 更新对象
+    if (updates.name) obj.name = updates.name
+    if (updates.position) obj.position = { ...obj.position, ...updates.position }
+    if (updates.metadata) obj.metadata = { ...obj.metadata, ...updates.metadata }
+    if (updates.status) obj.status = updates.status
+    obj.updatedAt = Date.now()
 
-  function selectObject(id: string | null): void {
-    selectedObjectId.value = id
-    if (id) {
-      const obj = objects.value.get(id)
-      eventBus.emit(SystemEvents.OBJECT_SELECTED, obj)
-      eventBus.emit(SystemEvents.CESIUM_FLYTO, obj)
-    } else {
-      eventBus.emit(SystemEvents.OBJECT_SELECTED, null)
-    }
-  }
-
-  function cloneObject(id: string, newName?: string): SpaceObject | null {
-    const original = objects.value.get(id)
-    if (!original) return null
-    const cloned = objectRegistry.cloneObject(original, newName)
-    Object.keys(original.metadata).forEach(key => {
-      cloned.metadata[key] = original.metadata[key]
+    // 发出更新事件 - Cesium 会监听并更新实体
+    eventBus.emit(SystemEvents.OBJECT_UPDATED, {
+      id: obj.id,
+      type: obj.type,
+      name: obj.name,
+      position: obj.position,
+      metadata: obj.metadata,
+      status: obj.status
     })
-    if (original.orbit) cloned.setOrbit({ ...original.orbit })
-    objects.value.set(cloned.id, cloned)
-    eventBus.emit(SystemEvents.OBJECT_CLONED, cloned, original)
-    return cloned
+    
+    console.log(`[ObjectStore] 更新对象: ${obj.name}`)
+    return true
   }
 
+  // ============ 查：查询对象 ============
   function getObject(id: string): SpaceObject | undefined {
     return objects.value.get(id)
   }
@@ -144,170 +180,149 @@ export const useObjectStore = defineStore('objects', () => {
     return objectList.value.filter(obj => obj.type === type)
   }
 
-  function getRootObjects(): SpaceObject[] {
-    return objectList.value.filter(obj => !obj.parentId)
-  }
-
-  function addChildToObject(parentId: string, childId: string): boolean {
-    const parent = objects.value.get(parentId)
-    const child = objects.value.get(childId)
-    if (!parent || !child) return false
-    child.parentId = parentId
-    parent.addChild(childId)
-    eventBus.emit(SystemEvents.OBJECT_UPDATED, parent)
-    eventBus.emit(SystemEvents.OBJECT_UPDATED, child)
-    return true
-  }
-
-  function removeChildFromObject(parentId: string, childId: string): boolean {
-    const parent = objects.value.get(parentId)
-    const child = objects.value.get(childId)
-    if (!parent || !child) return false
-    child.parentId = undefined
-    parent.removeChild(childId)
-    eventBus.emit(SystemEvents.OBJECT_UPDATED, parent)
-    eventBus.emit(SystemEvents.OBJECT_UPDATED, child)
-    return true
-  }
-
-  function clearAll(): void {
-    objects.value.clear()
-    selectedObjectId.value = null
-    centralBody.value = null
-    eventBus.emit(SystemEvents.SCENE_CLEARED)
-  }
-
-  function loadFromJSON(data: SpaceObjectBase[]): void {
-    clearAll()
-    data.forEach(objData => {
-      const obj = SpaceObject.fromJSON(objData)
-      objects.value.set(obj.id, obj)
-      if (obj.type === 'celestial_body' && !centralBody.value) {
-        centralBody.value = obj
-      }
-    })
-    eventBus.emit(SystemEvents.SCENE_LOADED, objectList.value)
-  }
-
-  function toJSON(): (SpaceObjectBase & { orbit?: any })[] {
-    return objectList.value.map(obj => obj.toJSON())
-  }
-
-  function initializeDefaultCentralBody(): void {
-    if (!centralBody.value) {
-      createObject('celestial_body', {
-        name: '地球',
-        position: { longitude: 0, latitude: 0, altitude: 0 },
-        metadata: { radius: 6371, mass: 5.97e24, mu: 398600.4418 }
+  // ============ 选中对象 ============
+  function selectObject(id: string | null): void {
+    selectedObjectId.value = id
+    
+    const obj = id ? objects.value.get(id) : null
+    
+    // 发出选中事件 - Cesium 会监听并高亮实体
+    eventBus.emit(SystemEvents.OBJECT_SELECTED, obj ? {
+      id: obj.id,
+      type: obj.type,
+      name: obj.name,
+      position: obj.position
+    } : null)
+    
+    if (obj) {
+      // 发出飞行事件
+      eventBus.emit(SystemEvents.CESIUM_FLYTO, {
+        id: obj.id,
+        position: obj.position
       })
     }
   }
 
-  // 初始化模拟数据
+  // ============ 复制对象 ============
+  function cloneObject(id: string, newName?: string): SpaceObject | null {
+    const original = objects.value.get(id)
+    if (!original) return null
+
+    const cloned = new SpaceObject({
+      type: original.type,
+      name: newName || `${original.name}-副本`,
+      position: { ...original.position },
+      metadata: { ...original.metadata }
+    })
+
+    objects.value.set(cloned.id, cloned)
+    
+    eventBus.emit(SystemEvents.OBJECT_CREATED, {
+      id: cloned.id,
+      type: cloned.type,
+      name: cloned.name,
+      position: cloned.position,
+      metadata: cloned.metadata,
+      status: cloned.status
+    })
+    
+    console.log(`[ObjectStore] 复制对象: ${cloned.name}`)
+    return cloned
+  }
+
+  // ============ 清空场景 ============
+  function clearAll(): void {
+    objects.value.clear()
+    selectedObjectId.value = null
+    
+    eventBus.emit(SystemEvents.SCENE_CLEARED)
+    console.log(`[ObjectStore] 清空场景`)
+  }
+
+  // ============ 初始化模拟数据 ============
   function initMockData(): void {
     if (objects.value.size > 0) return
 
-    // 创建卫星
-    createObject('satellite', {
-      name: 'FY-4A 气象卫星',
-      position: { longitude: 105.0, latitude: 0, altitude: 35786000 },
-      metadata: { status: '正常', orbitType: 'GEO', launchDate: '2016-12-11' }
-    })
+    // 卫星
+    createObject('satellite', { name: 'FY-4A 气象卫星', position: { longitude: 105.0, latitude: 0, altitude: 35786000 }, metadata: { orbitType: 'GEO' } })
+    createObject('satellite', { name: 'BeiDou-3 M1', position: { longitude: 120.0, latitude: 0, altitude: 21500000 }, metadata: { orbitType: 'MEO' } })
+    createObject('satellite', { name: 'Sentinel-1A', position: { longitude: 45.0, latitude: 60.0, altitude: 693000 }, metadata: { orbitType: 'LEO' } })
 
-    createObject('satellite', {
-      name: 'BeiDou-3 M1',
-      position: { longitude: 120.0, latitude: 0, altitude: 21500000 },
-      metadata: { status: '正常', orbitType: 'MEO', launchDate: '2018-02-12' }
-    })
+    // 地面站
+    createObject('ground_station', { name: '北京测控站', position: { longitude: 116.4, latitude: 39.9, altitude: 50 } })
+    createObject('ground_station', { name: '西安卫星测控中心', position: { longitude: 108.9, latitude: 34.3, altitude: 400 } })
+    createObject('ground_station', { name: '喀什测控站', position: { longitude: 75.9, latitude: 39.5, altitude: 1300 } })
 
-    createObject('satellite', {
-      name: 'Sentinel-1A',
-      position: { longitude: 45.0, latitude: 60.0, altitude: 693000 },
-      metadata: { status: '正常', orbitType: 'LEO', launchDate: '2014-04-03' }
-    })
+    // 舰船
+    createObject('ship', { name: '远望3号测量船', position: { longitude: 130.0, latitude: -10.0, altitude: 0 } })
+    createObject('ship', { name: '远望5号测量船', position: { longitude: 160.0, latitude: 5.0, altitude: 0 } })
 
-    // 创建地面站
-    createObject('ground_station', {
-      name: '北京测控站',
-      position: { longitude: 116.4, latitude: 39.9, altitude: 50 },
-      metadata: { status: '正常', type: '测控站' }
-    })
+    // 飞机
+    createObject('aircraft', { name: '侦察机-01', position: { longitude: 120.0, latitude: 25.0, altitude: 10000 } })
 
-    createObject('ground_station', {
-      name: '西安卫星测控中心',
-      position: { longitude: 108.9, latitude: 34.3, altitude: 400 },
-      metadata: { status: '正常', type: '测控中心' }
-    })
+    // 导弹
+    createObject('missile', { name: '测试导弹-A', position: { longitude: 110.0, latitude: 35.0, altitude: 0 }, status: '未启动' })
 
-    createObject('ground_station', {
-      name: '喀什测控站',
-      position: { longitude: 75.9, latitude: 39.5, altitude: 1300 },
-      metadata: { status: '正常', type: '测控站' }
-    })
+    // 区域目标
+    createObject('area_target', { name: '南海观测区', position: { longitude: 115.0, latitude: 15.0, altitude: 0 } })
 
-    // 创建舰船
-    createObject('ship', {
-      name: '远望3号测量船',
-      position: { longitude: 130.0, latitude: -10.0, altitude: 0 },
-      metadata: { status: '正常', type: '测量船' }
-    })
+    // 传感器
+    createObject('sensor', { name: '光学传感器-1', position: { longitude: 0, latitude: 0, altitude: 0 } })
+    createObject('sensor', { name: 'SAR传感器-1', position: { longitude: 0, latitude: 0, altitude: 0 } })
 
-    createObject('ship', {
-      name: '远望5号测量船',
-      position: { longitude: 160.0, latitude: 5.0, altitude: 0 },
-      metadata: { status: '正常', type: '测量船' }
-    })
+    // 天线
+    createObject('antenna', { name: 'X波段天线-1', position: { longitude: 0, latitude: 0, altitude: 0 } })
 
-    // 创建飞机
-    createObject('aircraft', {
-      name: '侦察机-01',
-      position: { longitude: 120.0, latitude: 25.0, altitude: 10000 },
-      metadata: { status: '正常', type: '侦察机' }
-    })
+    console.log(`[ObjectStore] 初始化完成，共 ${objects.value.size} 个对象`)
+  }
 
-    // 创建导弹
-    createObject('missile', {
-      name: '测试导弹-A',
-      position: { longitude: 110.0, latitude: 35.0, altitude: 0 },
-      metadata: { status: '未启动', type: '测试' }
-    })
+  // ============ 导出数据 ============
+  function toJSON() {
+    return objectList.value.map(obj => obj.toJSON())
+  }
 
-    // 创建区域目标
-    createObject('area_target', {
-      name: '南海观测区',
-      position: { longitude: 115.0, latitude: 15.0, altitude: 0 },
-      metadata: { status: '正常' }
+  // ============ 导入数据 ============
+  function loadFromJSON(data: any[]) {
+    clearAll()
+    data.forEach(item => {
+      const obj = SpaceObject.fromJSON(item)
+      objects.value.set(obj.id, obj)
+      eventBus.emit(SystemEvents.OBJECT_CREATED, {
+        id: obj.id,
+        type: obj.type,
+        name: obj.name,
+        position: obj.position,
+        metadata: obj.metadata,
+        status: obj.status
+      })
     })
-
-    // 创建传感器（附加对象）
-    createObject('sensor', {
-      name: '光学传感器-1',
-      position: { longitude: 0, latitude: 0, altitude: 0 },
-      metadata: { status: '正常', type: '光学' }
-    })
-
-    createObject('sensor', {
-      name: 'SAR传感器-1',
-      position: { longitude: 0, latitude: 0, altitude: 0 },
-      metadata: { status: '正常', type: 'SAR' }
-    })
-
-    // 创建天线
-    createObject('antenna', {
-      name: 'X波段天线-1',
-      position: { longitude: 0, latitude: 0, altitude: 0 },
-      metadata: { status: '正常', frequency: 'X-band' }
-    })
-
-    console.log('模拟数据初始化完成，共', objects.value.size, '个对象')
+    eventBus.emit(SystemEvents.SCENE_LOADED, objectList.value)
   }
 
   return {
-    objects, selectedObjectId, centralBody,
-    objectList, objectCount, selectedObject, objectsByType, treeData,
-    createObject, removeObject, deleteObject, updateObject, selectObject, cloneObject,
-    getObject, getObjectsByType, getRootObjects,
-    addChildToObject, removeChildFromObject,
-    clearAll, loadFromJSON, toJSON, initializeDefaultCentralBody, initMockData,
+    // 状态
+    objects,
+    selectedObjectId,
+    
+    // 计算属性
+    objectList,
+    objectCount,
+    selectedObject,
+    objectsByType,
+    treeData,
+    
+    // 方法
+    createObject,
+    deleteObject,
+    removeObject,
+    updateObject,
+    getObject,
+    getObjectsByType,
+    selectObject,
+    cloneObject,
+    clearAll,
+    initMockData,
+    toJSON,
+    loadFromJSON,
   }
 })

@@ -1,72 +1,39 @@
 <template>
   <div class="app-container">
-    <!-- 顶部菜单栏 -->
-    <TopMenu />
-
-    <!-- 主内容区域 -->
+    <TopMenu @open-insert-dialog="handleOpenInsertDialog" />
     <div class="main-content">
-      <!-- 左侧对象树面板 -->
-      <ObjectTree 
-        :width="leftPanelWidth" 
-        @toggle="toggleLeftPanel"
-        @node-click="handleNodeClick"
-      />
-
-      <!-- 中间Cesium视口 -->
+      <ObjectTree :width="uiStore.leftPanelWidth" @toggle="uiStore.toggleLeftPanel" />
       <CesiumViewer />
-
-      <!-- 右侧AI对话面板 -->
-      <AIChat 
-        :width="rightPanelWidth" 
-        @toggle="toggleRightPanel"
-      />
+      <AIChat :width="uiStore.rightPanelWidth" @toggle="uiStore.toggleRightPanel" />
     </div>
+    <InsertObjectDialog />
   </div>
 </template>
 
-<script setup>
-import { ref } from 'vue'
+<script setup lang="ts">
+import { onMounted } from 'vue'
 import TopMenu from './components/TopMenu.vue'
 import ObjectTree from './components/ObjectTree.vue'
 import CesiumViewer from './components/CesiumViewer.vue'
 import AIChat from './components/AIChat.vue'
+import InsertObjectDialog from './components/InsertObjectDialog.vue'
+import { useUIStore } from './stores/uiStore'
+import { eventBus, SystemEvents } from './core/EventBus'
 
-// 响应式数据
-const leftPanelWidth = ref(300)
-const rightPanelWidth = ref(350)
-const leftPanelCollapsed = ref(false)
-const rightPanelCollapsed = ref(false)
+const uiStore = useUIStore()
 
-// 方法
-const toggleLeftPanel = () => {
-  leftPanelCollapsed.value = !leftPanelCollapsed.value
-  leftPanelWidth.value = leftPanelCollapsed.value ? 60 : 300
+function handleOpenInsertDialog() {
+  uiStore.openInsertDialog()
 }
 
-const toggleRightPanel = () => {
-  rightPanelCollapsed.value = !rightPanelCollapsed.value
-  rightPanelWidth.value = rightPanelCollapsed.value ? 60 : 350
-}
-
-const handleNodeClick = (data) => {
-  console.log('点击节点:', data)
-  // 这里可以添加定位到Cesium中的逻辑
-}
+onMounted(() => {
+  eventBus.on(SystemEvents.AI_INSERT, ({ prompt }: { prompt: string }) => {
+    console.log('AI插入请求:', prompt)
+  })
+})
 </script>
 
 <style scoped>
-.app-container {
-  width: 100vw;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.main-content {
-  flex: 1;
-  display: flex;
-  overflow: hidden;
-  height: calc(100vh - 60px);
-}
+.app-container { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+.main-content { flex: 1; display: flex; overflow: hidden; height: calc(100vh - 60px); }
 </style>

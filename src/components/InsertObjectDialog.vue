@@ -65,11 +65,15 @@
             v-for="method in availableMethods"
             :key="method.type"
             class="method-item"
-            :class="{ active: selectedMethod === method.type, disabled: method.disabled }"
-            @click="!method.disabled && selectMethod(method.type)"
+            :class="{ active: selectedMethod === method.type }"
+            @click="selectMethod(method.type)"
           >
             <el-icon class="method-icon"><component :is="method.icon" /></el-icon>
             <span class="method-name">{{ method.name }}</span>
+          </div>
+          
+          <div v-if="availableMethods.length === 0" class="no-method-hint">
+            请先选择要插入的对象类型
           </div>
         </div>
 
@@ -116,8 +120,8 @@ interface ObjectDefinition {
   type: string
   name: string
   icon: string
-  insertMethods: string[]  // 支持的插入方式
-  special?: string         // 特殊说明
+  insertMethods: string[]
+  special?: string
 }
 
 // 想定对象列表
@@ -162,23 +166,16 @@ const allInsertMethods = [
   { type: 'select_country', name: '选择国家和地区', icon: 'Location', desc: '选择国家或地区创建区域目标' },
 ]
 
-// 根据选中对象动态计算可用插入方式
+// 根据选中对象动态计算可用插入方式（只返回可用的）
 const availableMethods = computed(() => {
-  if (!selectedObject.value) {
-    return allInsertMethods.map(m => ({ ...m, disabled: true }))
-  }
+  if (!selectedObject.value) return []
   
   const allObjects = [...scenarioObjects, ...additionalObjects]
   const obj = allObjects.find(o => o.type === selectedObject.value)
   
-  if (!obj) {
-    return allInsertMethods.map(m => ({ ...m, disabled: true }))
-  }
+  if (!obj) return []
   
-  return allInsertMethods.map(method => ({
-    ...method,
-    disabled: !obj.insertMethods.includes(method.type)
-  }))
+  return allInsertMethods.filter(method => obj.insertMethods.includes(method.type))
 })
 
 // 当前方式说明
@@ -191,7 +188,6 @@ const currentMethodDesc = computed(() => {
   
   let desc = method?.desc || ''
   
-  // 添加特殊说明
   if (obj?.special) {
     desc += `（${obj.special}）`
   }
@@ -204,7 +200,6 @@ watch(selectedObject, (newType) => {
   if (newType) {
     const allObjects = [...scenarioObjects, ...additionalObjects]
     const obj = allObjects.find(o => o.type === newType)
-    // 默认选择第一个可用方式
     if (obj && obj.insertMethods.length > 0) {
       selectedMethod.value = obj.insertMethods[0]
     }
@@ -227,9 +222,6 @@ function handleInsert() {
     return
   }
 
-  const allObjects = [...scenarioObjects, ...additionalObjects]
-  const obj = allObjects.find(o => o.type === selectedObject.value)
-  
   switch (selectedMethod.value) {
     case 'default':
       insertDefaultObject()
@@ -416,7 +408,7 @@ function handleClose() {
   border: 1px solid #e4e7ed;
 }
 
-.method-item:hover:not(.disabled) {
+.method-item:hover {
   background: #ecf5ff;
   border-color: #b3d8ff;
 }
@@ -432,12 +424,6 @@ function handleClose() {
   color: #fff;
 }
 
-.method-item.disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-  background: #f5f7fa;
-}
-
 .method-icon {
   font-size: 16px;
   color: #409eff;
@@ -447,6 +433,13 @@ function handleClose() {
   font-size: 13px;
   color: #303133;
   flex: 1;
+}
+
+.no-method-hint {
+  padding: 20px;
+  text-align: center;
+  color: #909399;
+  font-size: 13px;
 }
 
 .method-description {

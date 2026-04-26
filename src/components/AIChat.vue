@@ -5,7 +5,7 @@
     class="collapsed-trigger"
     @click="uiStore.toggleRightPanel"
   >
-    <el-icon :size="18"><DArrowLeft /></el-icon>
+    <el-icon :size="16"><DArrowLeft /></el-icon>
     <span class="trigger-text">AI助手</span>
   </div>
   
@@ -13,30 +13,23 @@
   <div 
     v-else
     class="ai-chat-panel" 
-    :class="{ 'is-dark': isDarkTheme }" 
     :style="{ width: uiStore.rightPanelWidth + 'px' }"
   >
     <!-- 头部 -->
     <div class="panel-header">
-      <div class="header-left">
-        <el-icon class="header-icon"><MagicStick /></el-icon>
-        <span class="header-title">AI 智能助手</span>
+      <div class="header-title">
+        <el-icon class="title-icon"><MagicStick /></el-icon>
+        <span>AI 智能助手</span>
       </div>
       <div class="header-actions">
-        <el-tooltip content="切换主题" placement="bottom">
-          <el-button text circle size="small" @click="toggleTheme">
-            <el-icon v-if="isDarkTheme"><Sunny /></el-icon>
-            <el-icon v-else><Moon /></el-icon>
-          </el-button>
-        </el-tooltip>
         <el-tooltip content="清空对话" placement="bottom">
           <el-button text circle size="small" @click="clearChat">
             <el-icon><Delete /></el-icon>
           </el-button>
         </el-tooltip>
-        <el-tooltip content="折叠面板" placement="bottom">
+        <el-tooltip content="收起面板" placement="bottom">
           <el-button text circle size="small" @click="uiStore.toggleRightPanel">
-            <el-icon><Fold /></el-icon>
+            <el-icon><DArrowRight /></el-icon>
           </el-button>
         </el-tooltip>
       </div>
@@ -58,7 +51,6 @@
               v-for="cmd in quickCommands"
               :key="cmd.command"
               size="small"
-              :class="{ 'is-dark': isDarkTheme }"
               @click="applyCommand(cmd.command)"
             >
               {{ cmd.label }}
@@ -77,25 +69,14 @@
         >
           <!-- AI头像 -->
           <div v-if="msg.type === 'ai'" class="message-avatar ai-avatar">
-            <el-icon><Robot /></el-icon>
+            <el-icon><MagicStick /></el-icon>
           </div>
 
           <div class="message-content-wrapper">
-            <!-- 系统消息 -->
-            <div v-if="msg.type === 'system'" class="message-system">
-              {{ msg.content }}
+            <div class="message-bubble">
+              <div class="message-text" v-html="renderMarkdown(msg.content)"></div>
             </div>
-
-            <!-- 用户/AI消息 -->
-            <template v-else>
-              <div class="message-bubble">
-                <div class="message-text" v-html="renderMarkdown(msg.content)"></div>
-                <div v-if="msg.codeBlock" class="message-code-block">
-                  <pre><code>{{ msg.codeBlock }}</code></pre>
-                </div>
-              </div>
-              <div class="message-time">{{ msg.time }}</div>
-            </template>
+            <div class="message-time">{{ msg.time }}</div>
 
             <!-- 用户头像 -->
             <div v-if="msg.type === 'user'" class="message-avatar user-avatar">
@@ -115,7 +96,6 @@
                 :key="obj.name"
                 size="small"
                 type="success"
-                effect="plain"
               >
                 {{ obj.name }}
               </el-tag>
@@ -127,7 +107,7 @@
       <!-- 正在输入指示器 -->
       <div v-if="isTyping" class="typing-indicator">
         <div class="message-avatar ai-avatar">
-          <el-icon><Robot /></el-icon>
+          <el-icon><MagicStick /></el-icon>
         </div>
         <div class="typing-bubble">
           <span class="typing-dot"></span>
@@ -145,7 +125,6 @@
           v-for="cmd in quickCommands"
           :key="cmd.command"
           size="small"
-          :class="{ 'is-dark': isDarkTheme }"
           class="quick-tag"
           @click="applyCommand(cmd.command)"
         >
@@ -159,23 +138,23 @@
           v-model="inputText"
           type="textarea"
           :rows="1"
-          :autosize="{ minRows: 1, maxRows: 4 }"
+          :autosize="{ minRows: 1, maxRows: 3 }"
           placeholder="输入指令，例如：创建一颗遥感卫星"
           resize="none"
           @focus="inputFocused = true"
           @blur="inputFocused = false"
           @keydown.enter.exact.prevent="sendMessage"
-          @keydown.enter.shift.exact="handleShiftEnter"
           ref="inputRef"
         />
         <div class="input-actions">
-          <span class="hint-text">Enter 发送，Shift+Enter 换行</span>
+          <span class="hint-text">Enter 发送</span>
           <el-button
             type="primary"
             :loading="isLoading"
             :disabled="!inputText.trim()"
             @click="sendMessage"
             circle
+            size="small"
           >
             <el-icon v-if="!isLoading"><Promotion /></el-icon>
           </el-button>
@@ -195,7 +174,7 @@
 import { ref, nextTick } from 'vue'
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
-import { DArrowLeft, Fold } from '@element-plus/icons-vue'
+import { DArrowLeft, DArrowRight } from '@element-plus/icons-vue'
 import {
   generateAIResponse,
   formatTime,
@@ -203,22 +182,17 @@ import {
   type CreatedObject,
 } from '../utils/aiSimulator'
 
-// Stores
 const objectStore = useObjectStore()
 const uiStore = useUIStore()
 
-// Refs
 const messagesContainer = ref<HTMLElement | null>(null)
 const inputRef = ref<HTMLTextAreaElement | null>(null)
 
-// State
 const inputText = ref('')
 const inputFocused = ref(false)
 const isLoading = ref(false)
 const isTyping = ref(false)
-const isDarkTheme = ref(false)
 
-// Message types
 type MessageType = 'user' | 'ai' | 'system'
 
 interface ChatMessage {
@@ -226,26 +200,16 @@ interface ChatMessage {
   content: string
   time: string
   isNew?: boolean
-  codeBlock?: string
   createdObjects?: CreatedObject[]
 }
 
-// Messages
 const messages = ref<ChatMessage[]>([])
 
-// Toggle theme
-function toggleTheme() {
-  isDarkTheme.value = !isDarkTheme.value
-  document.documentElement.setAttribute('data-theme', isDarkTheme.value ? 'dark' : 'light')
-}
-
-// Clear chat
 function clearChat() {
   messages.value = []
   inputText.value = ''
 }
 
-// Apply quick command
 function applyCommand(command: string) {
   inputText.value = command
   nextTick(() => {
@@ -253,17 +217,10 @@ function applyCommand(command: string) {
   })
 }
 
-// Handle shift+enter
-function handleShiftEnter() {
-  // Allow default behavior for shift+enter
-}
-
-// Send message
 async function sendMessage() {
   const text = inputText.value.trim()
   if (!text) return
 
-  // Add user message
   const userMessage: ChatMessage = {
     type: 'user',
     content: text,
@@ -273,27 +230,18 @@ async function sendMessage() {
   messages.value.push(userMessage)
   inputText.value = ''
 
-  // Scroll to bottom
   await nextTick()
   scrollToBottom()
 
-  // Show loading
   isLoading.value = true
-
-  // Simulate delay
   await new Promise((resolve) => setTimeout(resolve, 500 + Math.random() * 500))
-
-  // Generate AI response
   isLoading.value = false
   isTyping.value = true
 
   const response = generateAIResponse(text)
-
-  // Typing effect
   await typeMessage(response.content, response.objects)
 }
 
-// Type message with effect
 async function typeMessage(content: string, createdObjects?: CreatedObject[]) {
   const aiMessage: ChatMessage = {
     type: 'ai',
@@ -304,7 +252,6 @@ async function typeMessage(content: string, createdObjects?: CreatedObject[]) {
   }
   messages.value.push(aiMessage)
 
-  // Typing effect
   let displayContent = ''
   const chars = content.split('')
 
@@ -315,49 +262,36 @@ async function typeMessage(content: string, createdObjects?: CreatedObject[]) {
       await nextTick()
       scrollToBottom()
     }
-    const delay = chars[i] === '\n' ? 50 : chars[i] === '.' || chars[i] === '！' ? 80 : 20 + Math.random() * 30
+    const delay = chars[i] === '\n' ? 30 : chars[i] === '.' ? 50 : 15 + Math.random() * 20
     await new Promise((resolve) => setTimeout(resolve, delay))
   }
 
   aiMessage.isNew = false
   isTyping.value = false
 
-  // Check for code blocks
-  const codeMatch = content.match(/```[\s\S]*?```/g)
-  if (codeMatch) {
-    aiMessage.codeBlock = codeMatch[0].replace(/```/g, '').trim()
-  }
-
   await nextTick()
   scrollToBottom()
 }
 
-// Scroll to bottom
 function scrollToBottom() {
   if (messagesContainer.value) {
     messagesContainer.value.scrollTop = messagesContainer.value.scrollHeight
   }
 }
 
-// Simple markdown renderer
 function renderMarkdown(text: string): string {
   if (!text) return ''
-
   let html = text
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-
   html = html.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
   html = html.replace(/\*(.*?)\*/g, '<em>$1</em>')
   html = html.replace(/`(.*?)`/g, '<code>$1</code>')
   html = html.replace(/\n/g, '<br>')
-  html = html.replace(/^• (.+)$/gm, '<span class="list-item">• $1</span>')
-
   return html
 }
 
-// 拖拽调整宽度
 let isResizing = false
 
 function startResize(e: MouseEvent) {
@@ -377,117 +311,81 @@ function stopResize() {
   document.removeEventListener('mousemove', handleResize)
   document.removeEventListener('mouseup', stopResize)
 }
-
-defineExpose({
-  applyCommand,
-  clearChat,
-})
 </script>
 
 <style scoped>
 .collapsed-trigger {
-  width: 40px;
+  width: 36px;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  background: #fff;
+  gap: 6px;
+  background: #fafafa;
   border-left: 1px solid #e4e7ed;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   writing-mode: vertical-rl;
   text-orientation: mixed;
 }
 
 .collapsed-trigger:hover {
-  background: #f5f7fa;
+  background: #f0f7ff;
   color: #409eff;
 }
 
 .trigger-text {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 .ai-chat-panel {
-  --primary-color: #409eff;
-  --success-color: #67c23a;
-  --bg-primary: #ffffff;
-  --bg-secondary: #f5f7fa;
-  --text-primary: #303133;
-  --text-secondary: #606266;
-  --text-muted: #909399;
-  --border-color: #dcdfe6;
-  --user-bubble-bg: linear-gradient(135deg, #409eff 0%, #53a8ff 100%);
-  --ai-bubble-bg: #f0f2f5;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-
   display: flex;
   flex-direction: column;
-  background: var(--bg-primary);
-  border-left: 1px solid var(--border-color);
+  background: #fafafa;
+  border-left: 1px solid #e4e7ed;
   position: relative;
-  min-width: 250px;
+  min-width: 280px;
   max-width: 500px;
-  animation: slideInRight 0.3s ease;
-}
-
-@keyframes slideInRight {
-  from { opacity: 0; transform: translateX(20px); }
-  to { opacity: 1; transform: translateX(0); }
-}
-
-.is-dark {
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #16213e;
-  --text-primary: #e4e7ed;
-  --text-secondary: #c0c4cc;
-  --border-color: #2d3748;
-  --ai-bubble-bg: #16213e;
 }
 
 .panel-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  background: var(--bg-secondary);
-  border-bottom: 1px solid var(--border-color);
+  padding: 12px 12px;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
   flex-shrink: 0;
 }
 
-.header-left {
+.header-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-}
-
-.header-icon {
-  font-size: 20px;
-  color: var(--primary-color);
-}
-
-.header-title {
-  font-size: 15px;
+  gap: 6px;
+  font-size: 14px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #303133;
+}
+
+.title-icon {
+  color: #409eff;
 }
 
 .header-actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
 }
 
 .chat-messages {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 16px;
+  padding: 14px;
   scroll-behavior: smooth;
+  background: #fff;
 }
 
 .welcome-message {
@@ -496,90 +394,82 @@ defineExpose({
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 40px 20px;
-  color: var(--text-secondary);
+  padding: 30px 16px;
+  color: #909399;
 }
 
 .welcome-icon {
-  width: 64px;
-  height: 64px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--primary-color) 0%, #53a8ff 100%);
+  background: linear-gradient(135deg, #409eff 0%, #53a8ff 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 
 .welcome-icon .el-icon {
-  font-size: 32px;
+  font-size: 28px;
   color: white;
 }
 
 .welcome-message h3 {
-  margin: 0 0 8px;
-  font-size: 18px;
+  margin: 0 0 6px;
+  font-size: 16px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: #303133;
 }
 
 .welcome-message p {
-  margin: 0 0 24px;
-  font-size: 14px;
-  max-width: 280px;
+  margin: 0 0 20px;
+  font-size: 13px;
+  max-width: 260px;
 }
 
 .quick-commands { width: 100%; }
 
 .quick-label {
   display: block;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 12px;
+  font-size: 11px;
+  color: #909399;
+  margin-bottom: 10px;
 }
 
 .command-buttons {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
 }
 
 .command-buttons .el-button {
   justify-content: flex-start;
-  padding: 10px 16px;
-  border-radius: 12px;
-  border: 1px solid var(--border-color);
-  background: var(--bg-secondary);
-  color: var(--text-primary);
-  font-size: 13px;
-}
-
-.command-buttons .el-button:hover {
-  border-color: var(--primary-color);
-  color: var(--primary-color);
+  padding: 8px 12px;
+  border-radius: 8px;
+  font-size: 12px;
 }
 
 .message-list {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .message-item {
   display: flex;
   flex-direction: column;
-  animation: messageSlideIn 0.3s ease;
+  animation: messageSlideIn 0.25s ease;
 }
 
 @keyframes messageSlideIn {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
 
 .message-content-wrapper {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
+  gap: 6px;
   max-width: 85%;
 }
 
@@ -587,44 +477,43 @@ defineExpose({
 .message-user .message-content-wrapper { align-self: flex-end; flex-direction: row-reverse; }
 
 .message-avatar {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-}
-
-.ai-avatar {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  font-size: 16px;
-}
-
-.user-avatar {
-  background: linear-gradient(135deg, var(--primary-color) 0%, #53a8ff 100%);
-  color: white;
-  font-size: 16px;
-}
-
-.message-bubble {
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  word-wrap: break-word;
-  line-height: 1.5;
   font-size: 14px;
 }
 
+.ai-avatar {
+  background: linear-gradient(135deg, #409eff 0%, #53a8ff 100%);
+  color: white;
+}
+
+.user-avatar {
+  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+  color: white;
+}
+
+.message-bubble {
+  padding: 8px 12px;
+  border-radius: 12px;
+  word-wrap: break-word;
+  line-height: 1.5;
+  font-size: 13px;
+}
+
 .message-ai .message-bubble {
-  background: var(--ai-bubble-bg);
-  border: 1px solid var(--border-color);
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
   border-bottom-left-radius: 4px;
-  color: var(--text-primary);
+  color: #303133;
 }
 
 .message-user .message-bubble {
-  background: var(--user-bubble-bg);
+  background: #409eff;
   border-bottom-right-radius: 4px;
   color: white;
 }
@@ -632,140 +521,139 @@ defineExpose({
 .message-text { white-space: pre-wrap; }
 
 .message-text :deep(code) {
-  background: rgba(0, 0, 0, 0.08);
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 13px;
+  background: rgba(0, 0, 0, 0.06);
+  padding: 1px 4px;
+  border-radius: 3px;
+  font-size: 12px;
 }
 
-.is-dark .message-text :deep(code) { background: rgba(255, 255, 255, 0.1); }
-
 .message-time {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-top: 4px;
+  font-size: 10px;
+  color: #c0c4cc;
+  margin-top: 2px;
+  padding: 0 4px;
 }
 
 .message-user .message-time { text-align: right; }
 
 .created-objects {
-  margin-top: 8px;
-  padding: 10px 12px;
-  background: var(--bg-secondary);
-  border-radius: 12px;
-  border: 1px dashed var(--border-color);
+  margin-top: 6px;
+  padding: 8px 10px;
+  background: #f5f7fa;
+  border-radius: 8px;
+  border: 1px dashed #e4e7ed;
 }
 
 .created-label {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--success-color);
-  margin-bottom: 8px;
+  gap: 4px;
+  font-size: 11px;
+  color: #67c23a;
+  margin-bottom: 6px;
 }
 
 .created-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 4px;
 }
 
 .typing-indicator {
   display: flex;
   align-items: flex-end;
-  gap: 8px;
-  padding: 4px 0;
+  gap: 6px;
 }
 
 .typing-bubble {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 12px 16px;
-  background: var(--ai-bubble-bg);
-  border: 1px solid var(--border-color);
-  border-radius: var(--radius-lg);
+  gap: 3px;
+  padding: 10px 14px;
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 12px;
 }
 
 .typing-dot {
-  width: 8px;
-  height: 8px;
-  background: var(--text-muted);
+  width: 6px;
+  height: 6px;
+  background: #c0c4cc;
   border-radius: 50%;
-  animation: typingBounce 1.4s infinite ease-in-out;
+  animation: typingBounce 1.2s infinite ease-in-out;
 }
 
-.typing-dot:nth-child(1) { animation-delay: -0.32s; }
-.typing-dot:nth-child(2) { animation-delay: -0.16s; }
+.typing-dot:nth-child(1) { animation-delay: -0.24s; }
+.typing-dot:nth-child(2) { animation-delay: -0.12s; }
 
 @keyframes typingBounce {
   0%, 80%, 100% { transform: translateY(0); }
-  40% { transform: translateY(-6px); }
+  40% { transform: translateY(-5px); }
 }
 
 .chat-input-area {
-  padding: 12px 16px;
-  background: var(--bg-primary);
-  border-top: 1px solid var(--border-color);
+  padding: 10px 12px;
+  background: #fff;
+  border-top: 1px solid #e4e7ed;
   flex-shrink: 0;
 }
 
 .quick-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: 4px;
+  margin-bottom: 8px;
 }
 
 .quick-tag {
   cursor: pointer;
-  border-style: dashed;
+  font-size: 11px;
 }
 
-.quick-tag:hover { transform: scale(1.05); }
+.quick-tag:hover { opacity: 0.8; }
 
 .input-wrapper {
   display: flex;
   flex-direction: column;
-  background: var(--bg-secondary);
-  border: 2px solid transparent;
-  border-radius: var(--radius-xl);
-  padding: 8px 12px;
+  background: #f5f7fa;
+  border: 1px solid #e4e7ed;
+  border-radius: 12px;
+  padding: 6px 10px;
 }
 
 .input-wrapper.is-focused {
-  border-color: var(--primary-color);
-  background: var(--bg-primary);
+  border-color: #409eff;
+  background: #fff;
 }
 
 .input-wrapper :deep(.el-textarea__inner) {
   background: transparent;
   border: none;
-  padding: 4px 0;
-  font-size: 14px;
+  padding: 2px 0;
+  font-size: 13px;
   resize: none;
-  color: var(--text-primary);
+  color: #303133;
+  line-height: 1.5;
 }
 
-.input-wrapper :deep(.el-textarea__inner::placeholder) { color: var(--text-muted); }
+.input-wrapper :deep(.el-textarea__inner::placeholder) { color: #c0c4cc; }
 .input-wrapper :deep(.el-textarea__inner:focus) { box-shadow: none; }
 
 .input-actions {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
-.hint-text { font-size: 11px; color: var(--text-muted); }
-.input-actions .el-button { width: 36px; height: 36px; padding: 0; }
+.hint-text { font-size: 10px; color: #c0c4cc; }
+.input-actions .el-button { width: 28px; height: 28px; padding: 0; }
 
 .resize-handle {
   position: absolute;
   left: 0;
   top: 0;
-  width: 4px;
+  width: 3px;
   height: 100%;
   cursor: col-resize;
   background: transparent;
@@ -773,6 +661,6 @@ defineExpose({
 
 .resize-handle:hover { background: #409eff; }
 
-.message-fade-enter-active, .message-fade-leave-active { transition: all 0.3s ease; }
-.message-fade-enter-from, .message-fade-leave-to { opacity: 0; transform: translateY(20px); }
+.message-fade-enter-active, .message-fade-leave-active { transition: all 0.2s ease; }
+.message-fade-enter-from, .message-fade-leave-to { opacity: 0; transform: translateY(10px); }
 </style>

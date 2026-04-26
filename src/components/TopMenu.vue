@@ -3,7 +3,7 @@
     <!-- Logo 和品牌 -->
     <div class="brand-section">
       <div class="logo">
-        <el-icon :size="24"><Satellite /></el-icon>
+        <el-icon :size="20"><Satellite /></el-icon>
       </div>
       <div class="brand-info">
         <span class="brand-name">AST Space</span>
@@ -265,36 +265,35 @@ const handleSettingCommand = (command: string) => {
 <style scoped>
 .top-menu {
   height: 56px;
-  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
   display: flex;
   align-items: center;
   padding: 0 16px;
   position: relative;
   z-index: 1000;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
 }
 
 /* 品牌区域 */
 .brand-section {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-right: 24px;
-  border-right: 1px solid rgba(255, 255, 255, 0.1);
-  margin-right: 16px;
+  gap: 10px;
+  padding-right: 20px;
+  border-right: 1px solid #e4e7ed;
+  margin-right: 12px;
 }
 
 .logo {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   background: linear-gradient(135deg, #409eff 0%, #53a8ff 100%);
-  border-radius: 10px;
+  border-radius: 8px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
-  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.3);
 }
 
 .brand-info {
@@ -303,16 +302,16 @@ const handleSettingCommand = (command: string) => {
 }
 
 .brand-name {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 600;
-  color: #fff;
-  letter-spacing: 0.5px;
+  color: #303133;
+  letter-spacing: 0.3px;
 }
 
 .brand-subtitle {
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.5);
-  margin-top: 2px;
+  font-size: 10px;
+  color: #909399;
+  margin-top: 1px;
 }
 
 /* 主导航 */
@@ -330,100 +329,104 @@ const handleSettingCommand = (command: string) => {
 
 .main-nav :deep(.el-menu-item),
 .main-nav :deep(.el-sub-menu__title) {
-  color: rgba(255, 255, 255, 0.8);
-  border-bottom: none;
+  color: #606266;
+  border-bottom: 2px solid transparent;
   height: 56px;
   line-height: 56px;
-  padding: 0 16px;
+  padding: 0 14px;
   transition: all 0.2s ease;
 }
 
 .main-nav :deep(.el-menu-item:hover),
 .main-nav :deep(.el-sub-menu__title:hover) {
-  color: #fff;
-  background: rgba(255, 255, 255, 0.08);
+  color: #409eff;
+  background: #f5f7fa;
 }
 
 .main-nav :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
   color: #409eff;
+  border-bottom-color: #409eff;
 }
 
 .main-nav :deep(.el-menu-item.is-active) {
   color: #409eff;
-  background: rgba(64, 158, 255, 0.1);
+  border-bottom-color: #409eff;
 }
 
-.main-nav :deep(.el-sub-menu__title .el-sub-menu__icon-arrow) {
-  color: rgba(255, 255, 255, 0.6);
+.main-nav :deep(.el-sub-menu__title .el-icon) {
+  margin-right: 4px;
 }
 
 /* 下拉菜单 */
 :deep(.el-menu--popup) {
-  background: #1a1a2e;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #fff;
+  border: 1px solid #e4e7ed;
   border-radius: 8px;
-  padding: 8px 0;
-  min-width: 180px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+  padding: 6px 0;
+  min-width: 170px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 :deep(.el-menu--popup .el-menu-item) {
-  color: rgba(255, 255, 255, 0.8);
-  height: 40px;
-  line-height: 40px;
-  padding: 0 16px;
+  color: #606266;
+  height: 38px;
+  line-height: 38px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 :deep(.el-menu--popup .el-menu-item:hover) {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: #f5f7fa;
+  color: #409eff;
 }
 
 :deep(.el-menu--popup .el-menu-item .el-icon) {
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
+  color: #909399;
+}
+
+:deep(.el-menu--popup .el-menu-item:hover .el-icon) {
+  color: #409eff;
 }
 
 :deep(.el-menu--popup .el-divider) {
-  margin: 8px 0;
-  border-color: rgba(255, 255, 255, 0.1);
+  margin: 6px 0;
 }
 
 /* 快捷操作区 */
 .quick-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding-left: 16px;
-  border-left: 1px solid rgba(255, 255, 255, 0.1);
-  margin-left: 16px;
+  gap: 6px;
+  padding-left: 12px;
+  border-left: 1px solid #e4e7ed;
+  margin-left: 12px;
 }
 
 .quick-actions .el-button {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.8);
+  background: transparent;
+  border: 1px solid #dcdfe6;
+  color: #606266;
   transition: all 0.2s ease;
 }
 
 .quick-actions .el-button:hover {
-  background: rgba(255, 255, 255, 0.15);
-  color: #fff;
-  border-color: rgba(255, 255, 255, 0.2);
+  background: #f5f7fa;
+  color: #409eff;
+  border-color: #409eff;
 }
 
 .quick-actions .el-button .el-icon {
-  font-size: 16px;
+  font-size: 15px;
 }
 
 .divider {
   width: 1px;
-  height: 24px;
-  background: rgba(255, 255, 255, 0.1);
-  margin: 0 4px;
+  height: 20px;
+  background: #e4e7ed;
+  margin: 0 2px;
 }
 
 /* Badge 样式 */
@@ -431,35 +434,40 @@ const handleSettingCommand = (command: string) => {
   background: #f56c6c;
   border: none;
   font-size: 10px;
-  height: 16px;
-  line-height: 16px;
-  padding: 0 5px;
+  height: 14px;
+  line-height: 14px;
+  padding: 0 4px;
 }
 
 /* Dropdown 样式 */
 :deep(.el-dropdown-menu) {
-  background: #1a1a2e;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #fff;
+  border: 1px solid #e4e7ed;
   border-radius: 8px;
-  padding: 8px 0;
-  min-width: 160px;
+  padding: 6px 0;
+  min-width: 150px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
 }
 
 :deep(.el-dropdown-menu__item) {
-  color: rgba(255, 255, 255, 0.8);
-  padding: 10px 16px;
+  color: #606266;
+  padding: 9px 14px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 :deep(.el-dropdown-menu__item:hover) {
-  background: rgba(255, 255, 255, 0.08);
-  color: #fff;
+  background: #f5f7fa;
+  color: #409eff;
 }
 
 :deep(.el-dropdown-menu__item .el-icon) {
-  font-size: 16px;
-  color: rgba(255, 255, 255, 0.6);
+  font-size: 15px;
+  color: #909399;
+}
+
+:deep(.el-dropdown-menu__item:hover .el-icon) {
+  color: #409eff;
 }
 </style>

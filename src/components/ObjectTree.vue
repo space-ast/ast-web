@@ -5,7 +5,7 @@
     class="collapsed-trigger"
     @click="uiStore.toggleLeftPanel"
   >
-    <el-icon :size="18"><DArrowRight /></el-icon>
+    <el-icon :size="16"><DArrowRight /></el-icon>
     <span class="trigger-text">对象树</span>
   </div>
   
@@ -17,7 +17,10 @@
   >
     <!-- 头部 -->
     <div class="panel-header">
-      <h3>场景对象树</h3>
+      <div class="header-title">
+        <el-icon class="title-icon"><FolderOpened /></el-icon>
+        <span>场景对象树</span>
+      </div>
       <div class="header-actions">
         <el-tooltip content="添加对象" placement="bottom">
           <el-button size="small" @click="handleAddObject" :icon="Plus" circle />
@@ -25,20 +28,20 @@
         <el-tooltip content="刷新" placement="bottom">
           <el-button size="small" @click="handleRefresh" :icon="Refresh" circle />
         </el-tooltip>
-        <el-tooltip content="折叠面板" placement="bottom">
-          <el-button size="small" @click="uiStore.toggleLeftPanel" :icon="Fold" circle />
+        <el-tooltip content="收起面板" placement="bottom">
+          <el-button size="small" @click="uiStore.toggleLeftPanel" :icon="DArrowLeft" circle />
         </el-tooltip>
       </div>
     </div>
     
     <!-- 搜索框 -->
     <div class="search-box">
-      <el-input placeholder="搜索对象..." v-model="searchQuery" :prefix-icon="Search" clearable />
+      <el-input placeholder="搜索对象..." v-model="searchQuery" :prefix-icon="Search" clearable size="small" />
     </div>
     
     <!-- 对象统计 -->
     <div class="object-stats">
-      <el-tag size="small">总数: {{ objectStore.objectCount }}</el-tag>
+      <el-tag size="small" type="info">总数: {{ objectStore.objectCount }}</el-tag>
       <el-tag size="small" type="success">选中: {{ selectedCount }}</el-tag>
     </div>
     
@@ -75,8 +78,8 @@
         </template>
       </el-tree>
       
-      <el-empty v-if="!loading && objectStore.objectCount === 0" description="暂无对象，请点击添加按钮创建">
-        <el-button type="primary" @click="handleAddObject">添加对象</el-button>
+      <el-empty v-if="!loading && objectStore.objectCount === 0" description="暂无对象" :image-size="80">
+        <el-button type="primary" size="small" @click="handleAddObject">添加对象</el-button>
       </el-empty>
     </div>
     
@@ -123,9 +126,9 @@
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
 import { 
-  Search, Fold, Plus, Refresh, Edit, CopyDocument, Delete,
-  Link, CircleCheck, Compass, Bell, Folder, Coin, Guide, Histogram,
-  Monitor, Location, Opportunity, Timer, Grid, DArrowRight
+  Search, Plus, Refresh, Edit, CopyDocument, Delete,
+  Link, Bell, Folder, FolderOpened, Coin, Guide, Grid,
+  Monitor, Location, Opportunity, Timer, DArrowRight, DArrowLeft
 } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
@@ -330,68 +333,62 @@ onUnmounted(() => {
 <style scoped>
 /* 折叠状态下的触发按钮 */
 .collapsed-trigger {
-  width: 40px;
+  width: 36px;
   height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  background: #fff;
+  gap: 6px;
+  background: #fafafa;
   border-right: 1px solid #e4e7ed;
   cursor: pointer;
-  transition: all 0.3s ease;
+  transition: all 0.2s ease;
   writing-mode: vertical-rl;
   text-orientation: mixed;
 }
 
 .collapsed-trigger:hover {
-  background: #f5f7fa;
+  background: #f0f7ff;
   color: #409eff;
 }
 
 .trigger-text {
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 500;
 }
 
 /* 展开状态的面板 */
 .left-panel {
-  background-color: #f5f5f5;
-  border-right: 1px solid #e0e0e0;
+  background: #fafafa;
+  border-right: 1px solid #e4e7ed;
   display: flex;
   flex-direction: column;
   position: relative;
   min-width: 200px;
   max-width: 500px;
-  animation: slideIn 0.3s ease;
-}
-
-@keyframes slideIn {
-  from {
-    opacity: 0;
-    transform: translateX(-20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
 }
 
 .panel-header {
-  padding: 10px 12px;
-  border-bottom: 1px solid #e0e0e0;
+  padding: 12px 12px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background-color: #fff;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
 }
 
-.panel-header h3 {
-  margin: 0;
-  font-size: 15px;
+.header-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
   font-weight: 600;
   color: #303133;
+}
+
+.title-icon {
+  color: #409eff;
 }
 
 .header-actions {
@@ -399,31 +396,35 @@ onUnmounted(() => {
   gap: 4px;
 }
 
+.header-actions .el-button {
+  border-color: #e4e7ed;
+}
+
 .search-box {
-  padding: 10px;
-  background-color: #fff;
-  border-bottom: 1px solid #e0e0e0;
+  padding: 10px 12px;
+  background: #fff;
+  border-bottom: 1px solid #e4e7ed;
 }
 
 .object-stats {
-  padding: 8px 10px;
+  padding: 8px 12px;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   background: #fff;
-  border-bottom: 1px solid #e0e0e0;
+  border-bottom: 1px solid #e4e7ed;
 }
 
 .object-tree {
   flex: 1;
   overflow: auto;
-  padding: 10px;
+  padding: 10px 12px;
   background: #fff;
 }
 
 .tree-node {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   width: 100%;
 }
 
@@ -437,53 +438,52 @@ onUnmounted(() => {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: 13px;
 }
 
 .status-badge {
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 8px;
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 6px;
   white-space: nowrap;
 }
 
 .status-badge.正常 {
   background-color: #f0f9eb;
   color: #67c23a;
-  border: 1px solid #e1f3d8;
 }
 
 .status-badge.异常 {
   background-color: #fef0f0;
   color: #f56c6c;
-  border: 1px solid #fbc4c4;
 }
 
 .status-badge.未启动 {
   background-color: #ecf5ff;
   color: #409eff;
-  border: 1px solid #d9ecff;
 }
 
 /* 右键菜单 */
 .context-menu {
   position: fixed;
   background: #fff;
-  border: 1px solid #e4e4e7;
-  border-radius: 4px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+  border: 1px solid #e4e7ed;
+  border-radius: 6px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.08);
   padding: 4px 0;
   z-index: 9999;
-  min-width: 120px;
+  min-width: 100px;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 16px;
+  gap: 6px;
+  padding: 7px 12px;
   cursor: pointer;
-  font-size: 14px;
-  transition: background 0.2s;
+  font-size: 13px;
+  color: #606266;
+  transition: background 0.15s;
 }
 
 .menu-item:hover {
@@ -503,11 +503,11 @@ onUnmounted(() => {
   position: absolute;
   right: 0;
   top: 0;
-  width: 4px;
+  width: 3px;
   height: 100%;
   cursor: col-resize;
   background: transparent;
-  transition: background 0.2s;
+  transition: background 0.15s;
 }
 
 .resize-handle:hover {
@@ -516,6 +516,7 @@ onUnmounted(() => {
 
 :deep(.el-tree-node__content) {
   cursor: pointer;
+  height: 28px;
 }
 
 :deep(.el-tree-node.is-dragging .el-tree-node__content) {

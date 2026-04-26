@@ -4,10 +4,10 @@
     
     <div class="cesium-toolbar">
       <el-button-group>
-        <el-button size="small" @click="handleResetView" title="重置视图">
+        <el-button size="small" @click="flyHome" title="初始视角">
           <el-icon><HomeFilled /></el-icon>
         </el-button>
-        <el-button size="small" @click="handleZoomToAll" title="缩放到全部">
+        <el-button size="small" @click="zoomToAll" title="查看全部">
           <el-icon><FullScreen /></el-icon>
         </el-button>
       </el-button-group>
@@ -15,8 +15,9 @@
       <el-divider direction="vertical" />
       
       <el-button-group>
-        <el-button size="small" @click="setImagery('osm')" :type="currentImagery === 'osm' ? 'primary' : ''">街道图</el-button>
-        <el-button size="small" @click="setImagery('dark')" :type="currentImagery === 'dark' ? 'primary' : ''">深色图</el-button>
+        <el-button size="small" @click="setBasemap('osm')" :type="currentBasemap === 'osm' ? 'primary' : ''">街道</el-button>
+        <el-button size="small" @click="setBasemap('dark')" :type="currentBasemap === 'dark' ? 'primary' : ''">深色</el-button>
+        <el-button size="small" @click="setBasemap('satellite')" :type="currentBasemap === 'satellite' ? 'primary' : ''">卫星</el-button>
       </el-button-group>
     </div>
     
@@ -41,7 +42,7 @@ const emit = defineEmits<{
 const objectStore = useObjectStore()
 const cesiumContainer = ref<HTMLElement | null>(null)
 const loading = ref(true)
-const currentImagery = ref('osm')
+const currentBasemap = ref('osm')
 
 let viewer: any = null
 
@@ -52,7 +53,7 @@ const typeColors: Record<string, string> = {
   'ship': '#67c23a',
   'aircraft': '#f56c6c',
   'missile': '#909399',
-  'rocket': '#b37feb',
+  'rocket': '#b37beb',
   'sensor': '#13c2c2',
   'antenna': '#faad14',
   'area_target': '#eb2f96',
@@ -63,7 +64,6 @@ const typeColors: Record<string, string> = {
   'star': '#ffd700',
 }
 
-// 对象类型大小映射
 const typeSizes: Record<string, number> = {
   'satellite': 10,
   'ground_station': 12,
@@ -81,7 +81,6 @@ const typeSizes: Record<string, number> = {
   'star': 18,
 }
 
-// 地面对象类型
 const groundTypes = ['ground_station', 'ship', 'missile', 'rocket', 'area_target', 'vehicle', 'submarine']
 
 onMounted(() => initCesium())
@@ -95,6 +94,9 @@ onUnmounted(() => {
   eventBus.off(SystemEvents.OBJECT_UPDATED)
   eventBus.off(SystemEvents.CESIUM_FLYTO)
   eventBus.off(SystemEvents.OBJECT_SELECTED)
+  eventBus.off('cesium:setBasemap')
+  eventBus.off('cesium:flyHome')
+  eventBus.off('cesium:zoomToAll')
 })
 
 function initCesium() {
@@ -129,10 +131,7 @@ function initCesium() {
     orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 }
   })
 
-  // 设置点击处理
   setupClickHandler()
-  
-  // 设置事件监听 - 同步对象树操作
   setupEventListeners()
   
   loading.value = false
@@ -141,7 +140,6 @@ function initCesium() {
   console.log('[CesiumViewer] 初始化完成')
 }
 
-// 点击处理
 function setupClickHandler() {
   const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas)
   handler.setInputAction((movement: any) => {
@@ -155,38 +153,22 @@ function setupClickHandler() {
   }, Cesium.ScreenSpaceEventType.LEFT_CLICK)
 }
 
-// 事件监听 - 核心同步逻辑
 function setupEventListeners() {
-  // 监听：对象创建 -> 在地图上添加实体
-  eventBus.on(SystemEvents.OBJECT_CREATED, (data: any) => {
-    addEntity(data)
-  })
-
-  // 监听：对象删除 -> 从地图上移除实体
-  eventBus.on(SystemEvents.OBJECT_DELETED, (id: string) => {
-    viewer.entities.removeById(id)
-    console.log(`[Cesium] 删除实体: ${id}`)
-  })
-
-  // 监听：对象更新 -> 更新地图上的实体
-  eventBus.on(SystemEvents.OBJECT_UPDATED, (data: any) => {
-    updateEntity(data)
-  })
-
-  // 监听：飞行到对象
+  // 对象操作
+  eventBus.on(SystemEvents.OBJECT_CREATED, (data: any) => addEntity(data))
+  eventBus.on(SystemEvents.OBJECT_DELETED, (id: string) => viewer.entities.removeById(id))
+  eventBus.on(SystemEvents.OBJECT_UPDATED, (data: any) => updateEntity(data))
   eventBus.on(SystemEvents.CESIUM_FLYTO, (data: any) => {
-    if (data?.position) {
-      flyToPosition(data.position)
-    }
+    if (data?.position) flyToPosition(data.position)
   })
-
-  // 监听：高亮对象
-  eventBus.on(SystemEvents.OBJECT_SELECTED, (data: any) => {
-    highlightEntity(data?.id || null)
-  })
+  eventBus.on(SystemEvents.OBJECT_SELECTED, (data: any) => highlightEntity(data?.id || null))
+  
+  // 菜单命令
+  eventBus.on('cesium:setBasemap', (type: string) => setBasemap(type))
+  eventBus.on('cesium:flyHome', () => flyHome())
+  eventBus.on('cesium:zoomToAll', () => zoomToAll())
 }
 
-// 添加实体到地图
 function addEntity(data: { id: string; type: string; name: string; position: any }) {
   if (viewer.entities.getById(data.id)) return
 
@@ -227,17 +209,11 @@ function addEntity(data: { id: string; type: string; name: string; position: any
       scaleByDistance: new Cesium.NearFarScalar(1.5e6, 1.0, 1.5e7, 0.3)
     }
   })
-
-  console.log(`[Cesium] 添加实体: ${data.name}`)
 }
 
-// 更新地图上的实体
 function updateEntity(data: { id: string; name: string; position: any }) {
   const entity = viewer.entities.getById(data.id)
-  if (!entity) {
-    addEntity(data as any)
-    return
-  }
+  if (!entity) return
 
   entity.name = data.name
   entity.position = Cesium.Cartesian3.fromDegrees(
@@ -245,14 +221,9 @@ function updateEntity(data: { id: string; name: string; position: any }) {
     data.position.latitude,
     data.position.altitude
   )
-  if (entity.label) {
-    entity.label.text = data.name
-  }
-  
-  console.log(`[Cesium] 更新实体: ${data.name}`)
+  if (entity.label) entity.label.text = data.name
 }
 
-// 飞行到指定位置
 function flyToPosition(position: { longitude: number; latitude: number; altitude: number }) {
   viewer.camera.flyTo({
     destination: Cesium.Cartesian3.fromDegrees(
@@ -265,9 +236,7 @@ function flyToPosition(position: { longitude: number; latitude: number; altitude
   })
 }
 
-// 高亮实体
 function highlightEntity(entityId: string | null) {
-  // 重置所有实体
   viewer.entities.values.forEach((entity: any) => {
     if (entity.point) {
       entity.point.outlineWidth = 2
@@ -275,7 +244,6 @@ function highlightEntity(entityId: string | null) {
     }
   })
 
-  // 高亮选中实体
   if (entityId) {
     const entity = viewer.entities.getById(entityId)
     if (entity?.point) {
@@ -286,38 +254,43 @@ function highlightEntity(entityId: string | null) {
 }
 
 // 工具栏操作
-function handleResetView() {
-  viewer.camera.setView({
+function flyHome() {
+  viewer.camera.flyTo({
     destination: Cesium.Cartesian3.fromDegrees(116.4, 30.0, 20000000),
-    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 }
+    orientation: { heading: 0, pitch: Cesium.Math.toRadians(-90), roll: 0 },
+    duration: 1.5
   })
-  ElMessage.success('已重置视图')
 }
 
-function handleZoomToAll() {
+function zoomToAll() {
   if (viewer.entities.values.length > 0) {
     viewer.zoomTo(viewer.entities, new Cesium.HeadingPitchRange(0, -Math.PI / 4, 0))
-    ElMessage.success('已缩放到所有对象')
-  } else {
-    ElMessage.info('暂无对象')
   }
 }
 
-function setImagery(type: string) {
-  currentImagery.value = type
+function setBasemap(type: string) {
+  currentBasemap.value = type
   viewer.imageryLayers.removeAll()
   
-  const provider = type === 'dark'
-    ? new Cesium.UrlTemplateImageryProvider({
-        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
-        credit: '© CARTO',
-        subdomains: ['a', 'b', 'c', 'd']
-      })
-    : new Cesium.UrlTemplateImageryProvider({
-        url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-        credit: '© OpenStreetMap',
-        subdomains: ['a', 'b', 'c']
-      })
+  let provider: any
+  if (type === 'dark') {
+    provider = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png',
+      credit: '© CARTO',
+      subdomains: ['a', 'b', 'c', 'd']
+    })
+  } else if (type === 'satellite') {
+    provider = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      credit: '© Esri'
+    })
+  } else {
+    provider = new Cesium.UrlTemplateImageryProvider({
+      url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      credit: '© OpenStreetMap',
+      subdomains: ['a', 'b', 'c']
+    })
+  }
   
   viewer.imageryLayers.addImageryProvider(provider)
 }

@@ -1,94 +1,103 @@
 <template>
-  <el-dialog v-model="dialogVisible" title="插入对象" width="900px" :close-on-click-modal="false" @close="handleClose">
-    <div class="insert-dialog">
-      <el-tabs v-model="insertMode" class="insert-tabs">
-        <el-tab-pane label="手动插入" name="manual">
-          <div class="manual-insert">
-            <div class="section">
-              <h4>选择对象类型</h4>
-              <div class="type-grid">
-                <div v-for="category in objectCategories" :key="category.name" class="type-category">
-                  <div class="category-header">{{ category.label }}</div>
-                  <div class="category-items">
-                    <div v-for="type in category.types" :key="type.type" class="type-item" :class="{ active: selectedType === type.type }" @click="selectType(type.type)">
-                      <span>{{ type.name }}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="section" v-if="selectedType">
-              <h4>配置参数</h4>
-              <el-form :model="objectConfig" label-width="100px" class="config-form">
-                <el-form-item label="对象名称"><el-input v-model="objectConfig.name" placeholder="请输入对象名称" /></el-form-item>
-                <el-form-item label="中心天体">
-                  <el-select v-model="objectConfig.centralBody" placeholder="选择中心天体" style="width: 100%">
-                    <el-option label="地球" value="earth" /><el-option label="月球" value="moon" /><el-option label="火星" value="mars" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="经度"><el-input-number v-model="objectConfig.longitude" :min="-180" :max="180" :step="0.1" style="width: 100%" /></el-form-item>
-                <el-form-item label="纬度"><el-input-number v-model="objectConfig.latitude" :min="-90" :max="90" :step="0.1" style="width: 100%" /></el-form-item>
-                <el-form-item label="高度(m)"><el-input-number v-model="objectConfig.altitude" :min="0" :step="100" style="width: 100%" /></el-form-item>
-                <template v-for="prop in currentTypeMetadata?.properties" :key="prop.key">
-                  <el-form-item :label="prop.name">
-                    <el-select v-if="prop.type === 'select'" v-model="objectConfig.metadata[prop.key]" style="width: 100%">
-                      <el-option v-for="opt in prop.options" :key="opt.value" :label="opt.label" :value="opt.value" />
-                    </el-select>
-                    <el-input-number v-else-if="prop.type === 'number'" v-model="objectConfig.metadata[prop.key]" :min="prop.min" :max="prop.max" style="width: 100%" />
-                    <el-input v-else v-model="objectConfig.metadata[prop.key]" :placeholder="`请输入${prop.name}`" />
-                    <span v-if="prop.unit" class="unit">{{ prop.unit }}</span>
-                  </el-form-item>
-                </template>
-              </el-form>
-            </div>
-
-            <div class="section">
-              <h4>快速预设</h4>
-              <div class="preset-list">
-                <el-card v-for="preset in presetList" :key="preset.name" class="preset-card" shadow="hover" @click="applyPreset(preset)">
-                  <div class="preset-name">{{ preset.name }}</div>
-                  <div class="preset-count">{{ preset.objects.length }} 个对象</div>
-                </el-card>
-              </div>
+  <el-dialog
+    v-model="dialogVisible"
+    title="插入对象"
+    width="850px"
+    :close-on-click-modal="false"
+    @close="handleClose"
+  >
+    <div class="insert-dialog-content">
+      <!-- 左侧：选择对象类型 -->
+      <div class="left-panel">
+        <div class="panel-header">选择一个插入对象</div>
+        
+        <!-- 想定对象 -->
+        <div class="object-section">
+          <div class="section-title">想定对象</div>
+          <div class="object-grid">
+            <div
+              v-for="obj in scenarioObjects"
+              :key="obj.type"
+              class="object-item"
+              :class="{ active: selectedObject === obj.type }"
+              @click="selectObject(obj)"
+            >
+              <el-icon class="object-icon"><component :is="obj.icon" /></el-icon>
+              <span class="object-name">{{ obj.name }}</span>
             </div>
           </div>
-        </el-tab-pane>
+        </div>
 
-        <el-tab-pane label="AI智能插入" name="ai">
-          <div class="ai-insert">
-            <div class="ai-prompt">
-              <h4>描述你的需求</h4>
-              <el-input v-model="aiPrompt" type="textarea" :rows="4" placeholder="例如：创建一个包含3颗遥感卫星的低轨星座，分布在不同轨道面上" />
-              <div class="ai-hint"><el-icon><InfoFilled /></el-icon><span>AI将根据您的描述自动创建对象配置</span></div>
-            </div>
-            <div class="ai-examples">
-              <h4>示例指令</h4>
-              <div class="example-list">
-                <el-tag v-for="example in aiExamples" :key="example.text" class="example-tag" @click="aiPrompt = example.text">{{ example.text }}</el-tag>
-              </div>
+        <!-- 附加对象 -->
+        <div class="object-section">
+          <div class="section-title">附加对象</div>
+          <div class="object-grid">
+            <div
+              v-for="obj in additionalObjects"
+              :key="obj.type"
+              class="object-item"
+              :class="{ active: selectedObject === obj.type }"
+              @click="selectObject(obj)"
+            >
+              <el-icon class="object-icon"><component :is="obj.icon" /></el-icon>
+              <span class="object-name">{{ obj.name }}</span>
             </div>
           </div>
-        </el-tab-pane>
-      </el-tabs>
+        </div>
+
+        <!-- 中心天体 -->
+        <div class="central-body-section">
+          <span class="central-body-label">中心天体：</span>
+          <el-select v-model="centralBody" size="small" style="width: 150px">
+            <el-option label="地球" value="earth" />
+            <el-option label="月球" value="moon" />
+            <el-option label="火星" value="mars" />
+            <el-option label="太阳" value="sun" />
+          </el-select>
+        </div>
+      </div>
+
+      <!-- 右侧：选择插入方式 -->
+      <div class="right-panel">
+        <div class="panel-header">选择插入方式</div>
+        <div class="insert-methods">
+          <div
+            v-for="method in insertMethods"
+            :key="method.type"
+            class="method-item"
+            :class="{ active: selectedMethod === method.type }"
+            @click="selectMethod(method.type)"
+          >
+            <el-icon class="method-icon"><component :is="method.icon" /></el-icon>
+            <span class="method-name">{{ method.name }}</span>
+          </div>
+        </div>
+
+        <!-- 插入方式说明 -->
+        <div v-if="currentMethodDesc" class="method-description">
+          <el-icon><InfoFilled /></el-icon>
+          <span>{{ currentMethodDesc }}</span>
+        </div>
+      </div>
     </div>
+
     <template #footer>
       <div class="dialog-footer">
-        <el-button @click="handleClose">取消</el-button>
-        <el-button type="primary" @click="handleInsert" :disabled="!selectedType && insertMode === 'manual'">插入</el-button>
+        <el-button @click="handleClose">关闭</el-button>
+        <el-button type="primary" @click="handleInsert" :disabled="!selectedObject">
+          插入...
+        </el-button>
       </div>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed } from 'vue'
 import { ElMessage } from 'element-plus'
 import { InfoFilled } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
-import { objectRegistry } from '../core/ObjectRegistry'
-import { eventBus, SystemEvents } from '../core/EventBus'
 
 const objectStore = useObjectStore()
 const uiStore = useUIStore()
@@ -98,117 +107,296 @@ const dialogVisible = computed({
   set: (val) => { if (!val) uiStore.closeInsertDialog() }
 })
 
-const insertMode = ref<'manual' | 'ai'>('manual')
-const aiPrompt = ref('')
-const selectedType = ref<string | null>(null)
-const objectConfig = ref({ name: '', centralBody: 'earth', longitude: 0, latitude: 0, altitude: 35786000, metadata: {} as Record<string, any> })
+const selectedObject = ref<string | null>(null)
+const selectedMethod = ref<string>('default')
+const centralBody = ref<string>('earth')
 
-const objectCategories = [
-  { name: 'satellite', label: '卫星类', types: [
-    { type: 'remote_sensing_satellite', name: '遥感卫星' }, { type: 'communication_satellite', name: '通信卫星' },
-    { type: 'navigation_satellite', name: '导航卫星' }, { type: 'meteorological_satellite', name: '气象卫星' },
-    { type: 'earth_observation_satellite', name: '对地观测卫星' }, { type: 'technology_experiment_satellite', name: '技术试验卫星' },
-  ]},
-  { name: 'probe', label: '探测器类', types: [
-    { type: 'lunar_probe', name: '月球探测器' }, { type: 'mars_probe', name: '火星探测器' }, { type: 'deep_space_probe', name: '深空探测器' },
-  ]},
-  { name: 'launch_vehicle', label: '运载工具', types: [
-    { type: 'launch_vehicle', name: '运载火箭' }, { type: 'upper_stage', name: '上面级' }, { type: 'space_shuttle', name: '航天飞机' },
-  ]},
-  { name: 'space_station', label: '空间站类', types: [
-    { type: 'space_station', name: '空间站' }, { type: 'space_lab', name: '空间实验室' },
-  ]},
-  { name: 'ground_facility', label: '地面设施', types: [
-    { type: 'ground_station', name: '地面站' }, { type: 'tracking_station', name: '跟踪站' },
-  ]},
-  { name: 'celestial_body', label: '天体', types: [
-    { type: 'celestial_body', name: '中心天体' },
-  ]},
+// 想定对象列表 - 使用字符串图标名（全局注册）
+const scenarioObjects = [
+  { type: 'advanced_approach', name: '高级接近分析', icon: 'Compass' },
+  { type: 'aircraft', name: '飞机', icon: 'Promotion' },
+  { type: 'area_target', name: '区域目标', icon: 'Location' },
+  { type: 'chain', name: '链路', icon: 'Connection' },
+  { type: 'constellation', name: '集群', icon: 'StarFilled' },
+  { type: 'coverage', name: '覆盖定义', icon: 'Camera' },
+  { type: 'ground_station', name: '地面站', icon: 'OfficeBuilding' },
+  { type: 'vehicle', name: '车辆', icon: 'Van' },
+  { type: 'rocket', name: '火箭', icon: 'Promotion' },
+  { type: 'missile', name: '导弹', icon: 'Aim' },
+  { type: 'planet', name: '行星', icon: 'Moon' },
+  { type: 'satellite', name: '卫星', icon: 'Sunny' },
+  { type: 'satellite_constellation', name: '卫星集群', icon: 'StarFilled' },
+  { type: 'satellite_system', name: '卫星系统', icon: 'Cpu' },
+  { type: 'ship', name: '舰船', icon: 'Ship' },
+  { type: 'star', name: '恒星', icon: 'Sunny' },
+  { type: 'submarine', name: '潜艇', icon: 'Ship' },
 ]
 
-const presetList = computed(() => objectRegistry.getPresetConfigurations())
-const aiExamples = [
-  { text: '创建一个包含5颗遥感卫星的低轨星座' },
-  { text: '添加一个火星探测器和一个地面站' },
-  { text: '部署一个GEO通信卫星星座，3颗卫星均匀分布' },
+// 附加对象列表
+const additionalObjects = [
+  { type: 'antenna', name: '天线', icon: 'Connection' },
+  { type: 'factor', name: '品质因子', icon: 'Timer' },
+  { type: 'receiver', name: '接收器', icon: 'Headset' },
+  { type: 'sensor', name: '传感器', icon: 'Camera' },
+  { type: 'transmitter', name: '发射器', icon: 'Notification' },
 ]
 
-const currentTypeMetadata = computed(() => { if (!selectedType.value) return null; return objectRegistry.getTypeMetadata(selectedType.value as any) })
+// 插入方式列表
+const insertMethods = [
+  { type: 'tle_file', name: '从编目文件(TLE/CTLE/AOE)', icon: 'Document', desc: '从TLE轨道参数文件导入卫星对象' },
+  { type: 'ephemeris_file', name: '从外部星历文件', icon: 'Document', desc: '从外部星历数据文件导入对象' },
+  { type: 'stk_file', name: '从STK文件', icon: 'Document', desc: '从STK场景文件导入对象' },
+  { type: 'database', name: '从数据库', icon: 'Coin', desc: '从卫星数据库查询并导入对象' },
+  { type: 'default', name: '插入默认类型', icon: 'Plus', desc: '创建一个默认配置的对象' },
+  { type: 'orbit_wizard', name: '轨道生成向导', icon: 'Setting', desc: '通过轨道参数向导创建卫星' },
+]
 
-watch(selectedType, (newType) => {
-  if (newType) {
-    const metadata = objectRegistry.getTypeMetadata(newType as any)
-    if (metadata) {
-      objectConfig.value.name = metadata.name + '-01'
-      objectConfig.value.metadata = {}
-      metadata.properties.forEach((prop: any) => { if (prop.defaultValue !== undefined) objectConfig.value.metadata[prop.key] = prop.defaultValue })
-      setDefaultPosition(newType)
-    }
-  }
+const currentMethodDesc = computed(() => {
+  const method = insertMethods.find(m => m.type === selectedMethod.value)
+  return method?.desc || ''
 })
 
-function setDefaultPosition(type: string) {
-  switch (type) {
-    case 'ground_station': case 'tracking_station': objectConfig.value.altitude = 0; objectConfig.value.latitude = 39.9; objectConfig.value.longitude = 116.4; break
-    case 'celestial_body': objectConfig.value.altitude = 0; objectConfig.value.latitude = 0; objectConfig.value.longitude = 0; break
-    default: objectConfig.value.altitude = 500000; objectConfig.value.latitude = 0; objectConfig.value.longitude = 0
-  }
+function selectObject(obj: any) {
+  selectedObject.value = obj.type
 }
 
-function selectType(type: string) { selectedType.value = type }
-
-function applyPreset(preset: any) {
-  preset.objects.forEach((config: any) => { objectStore.createObject(config.type as any, config.options as any) })
-  ElMessage.success(`已加载预设: ${preset.name}`)
-  handleClose()
+function selectMethod(method: string) {
+  selectedMethod.value = method
 }
 
 function handleInsert() {
-  if (insertMode.value === 'manual') {
-    if (!selectedType.value) { ElMessage.warning('请选择对象类型'); return }
-    objectStore.createObject(selectedType.value as any, { name: objectConfig.value.name, position: { longitude: objectConfig.value.longitude, latitude: objectConfig.value.latitude, altitude: objectConfig.value.altitude }, metadata: objectConfig.value.metadata })
-    ElMessage.success(`已插入对象: ${objectConfig.value.name}`)
-    handleClose()
-  } else {
-    eventBus.emit(SystemEvents.AI_INSERT, { prompt: aiPrompt.value })
-    ElMessage.info('AI正在分析您的需求...')
-    handleClose()
+  if (!selectedObject.value) {
+    ElMessage.warning('请选择要插入的对象类型')
+    return
+  }
+
+  // 根据插入方式执行不同逻辑
+  switch (selectedMethod.value) {
+    case 'default':
+      insertDefaultObject()
+      break
+    case 'tle_file':
+      ElMessage.info('TLE文件导入功能开发中...')
+      break
+    case 'orbit_wizard':
+      ElMessage.info('轨道生成向导功能开发中...')
+      break
+    default:
+      ElMessage.info(`${selectedMethod.value} 功能开发中...`)
   }
 }
 
+function insertDefaultObject() {
+  const objName = getObjectName(selectedObject.value!) + '-01'
+  
+  objectStore.createObject(selectedObject.value as any, {
+    name: objName,
+    position: {
+      longitude: 116.4,
+      latitude: 39.9,
+      altitude: 500000
+    },
+    metadata: {
+      centralBody: centralBody.value
+    }
+  })
+  
+  ElMessage.success(`已插入对象: ${objName}`)
+  handleClose()
+}
+
+function getObjectName(type: string): string {
+  const allObjects = [...scenarioObjects, ...additionalObjects]
+  const obj = allObjects.find(o => o.type === type)
+  return obj?.name || type
+}
+
 function handleClose() {
-  selectedType.value = null
-  objectConfig.value = { name: '', centralBody: 'earth', longitude: 0, latitude: 0, altitude: 35786000, metadata: {} }
-  aiPrompt.value = ''
+  selectedObject.value = null
+  selectedMethod.value = 'default'
+  centralBody.value = 'earth'
   uiStore.closeInsertDialog()
 }
 </script>
 
 <style scoped>
-.insert-dialog { max-height: 600px; overflow-y: auto; }
-.insert-tabs { padding: 0 10px; }
-.section { margin-bottom: 24px; }
-.section h4 { margin: 0 0 12px 0; font-size: 14px; font-weight: 500; color: #303133; }
-.type-grid { display: flex; flex-wrap: wrap; gap: 16px; }
-.type-category { flex: 1; min-width: 200px; background: #f5f7fa; border-radius: 8px; padding: 12px; }
-.category-header { font-size: 13px; font-weight: 500; color: #606266; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #e4e7ed; }
-.category-items { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-.type-item { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 4px; cursor: pointer; transition: all 0.2s; font-size: 13px; }
-.type-item:hover { background: #ecf5ff; color: #409eff; }
-.type-item.active { background: #409eff; color: #fff; }
-.config-form { max-width: 500px; }
-.unit { margin-left: 8px; color: #909399; font-size: 12px; }
-.preset-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-.preset-card { cursor: pointer; transition: all 0.2s; }
-.preset-card:hover { transform: translateY(-2px); }
-.preset-name { font-size: 14px; font-weight: 500; color: #303133; margin-bottom: 4px; }
-.preset-count { font-size: 12px; color: #909399; }
-.ai-insert { padding: 16px 0; }
-.ai-prompt { margin-bottom: 24px; }
-.ai-hint { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 12px; background: #fdf6ec; border-radius: 4px; color: #e6a23c; font-size: 13px; }
-.ai-examples h4 { margin-bottom: 12px; }
-.example-list { display: flex; flex-wrap: wrap; gap: 8px; }
-.example-tag { cursor: pointer; padding: 8px 16px; }
-.example-tag:hover { background: #409eff; color: #fff; border-color: #409eff; }
-.dialog-footer { display: flex; justify-content: flex-end; gap: 12px; }
+.insert-dialog-content {
+  display: flex;
+  gap: 16px;
+  height: 450px;
+}
+
+/* 左侧面板 */
+.left-panel {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.panel-header {
+  padding: 12px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: #303133;
+  border-bottom: 1px solid #e4e7ed;
+  background: #fff;
+}
+
+.object-section {
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 500;
+  color: #606266;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid #e4e7ed;
+}
+
+.object-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.object-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  border: 1px solid transparent;
+}
+
+.object-item:hover {
+  background: #ecf5ff;
+  border-color: #b3d8ff;
+}
+
+.object-item.active {
+  background: #409eff;
+  border-color: #409eff;
+  color: #fff;
+}
+
+.object-item.active .object-icon,
+.object-item.active .object-name {
+  color: #fff;
+}
+
+.object-icon {
+  font-size: 20px;
+  color: #606266;
+}
+
+.object-name {
+  font-size: 12px;
+  color: #606266;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.central-body-section {
+  padding: 12px 16px;
+  border-top: 1px solid #e4e7ed;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.central-body-label {
+  font-size: 13px;
+  color: #606266;
+}
+
+/* 右侧面板 */
+.right-panel {
+  width: 240px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid #e4e7ed;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.insert-methods {
+  flex: 1;
+  padding: 12px;
+  overflow-y: auto;
+}
+
+.method-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: #fff;
+  border: 1px solid #e4e7ed;
+}
+
+.method-item:hover {
+  background: #ecf5ff;
+  border-color: #b3d8ff;
+}
+
+.method-item.active {
+  background: #409eff;
+  border-color: #409eff;
+  color: #fff;
+}
+
+.method-item.active .method-icon,
+.method-item.active .method-name {
+  color: #fff;
+}
+
+.method-icon {
+  font-size: 16px;
+  color: #409eff;
+}
+
+.method-name {
+  font-size: 13px;
+  color: #303133;
+  flex: 1;
+}
+
+.method-description {
+  padding: 12px;
+  border-top: 1px solid #e4e7ed;
+  background: #fff;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  color: #909399;
+  line-height: 1.5;
+}
+
+.method-description .el-icon {
+  margin-top: 2px;
+  color: #409eff;
+}
+
+.dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
 </style>

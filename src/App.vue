@@ -1,11 +1,18 @@
 <template>
   <div class="app-container">
     <TopMenu @open-insert-dialog="handleOpenInsertDialog" />
+    
     <div class="main-content">
-      <ObjectTree :width="uiStore.leftPanelWidth" @toggle="uiStore.toggleLeftPanel" />
+      <!-- 左侧对象树面板 -->
+      <ObjectTree />
+      
+      <!-- 中间Cesium 3D视图 -->
       <CesiumViewer />
-      <AIChat :width="uiStore.rightPanelWidth" @toggle="uiStore.toggleRightPanel" />
+      
+      <!-- 右侧AI对话框 -->
+      <AIChat />
     </div>
+    
     <InsertObjectDialog />
   </div>
 </template>
@@ -34,6 +41,18 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.app-container { width: 100vw; height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-.main-content { flex: 1; display: flex; overflow: hidden; height: calc(100vh - 60px); }
+.app-container {
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.main-content {
+  flex: 1;
+  display: flex;
+  overflow: hidden;
+  height: calc(100vh - 56px);
+}
 </style>

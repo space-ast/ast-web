@@ -78,7 +78,7 @@ import { Search, Fold, Plus, Refresh, Edit, CopyDocument, Delete, Link, CircleCh
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
 import { eventBus, SystemEvents } from '../core/EventBus'
-import { SpaceObject } from '../core/ObjectBase'
+import type { SpaceObject } from '../core/ObjectBase'
 import ObjectPropertyPanel from './ObjectPropertyPanel.vue'
 
 const props = defineProps({ width: { type: Number, default: 300 } })

@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { SpaceObject, SpaceObjectOptions } from '../core/ObjectBase'
-import { SpaceObjectBase } from '../core/ObjectBase'
+import type { SpaceObjectOptions, SpaceObjectBase } from '../core/ObjectBase'
+import { SpaceObject } from '../core/ObjectBase'
 import { objectRegistry } from '../core/ObjectRegistry'
 import { eventBus, SystemEvents } from '../core/EventBus'
 

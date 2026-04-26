@@ -74,9 +74,9 @@
 import { ref, reactive, watch, computed } from 'vue'
 import { Location } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
-import { SpaceObject } from '../core/ObjectBase'
+import type { SpaceObject } from '../core/ObjectBase'
 import { objectRegistry } from '../core/ObjectRegistry'
-import { ObjectStatus, Position } from '../core/ObjectBase'
+import type { ObjectStatus, Position } from '../core/ObjectBase'
 import { eventBus, SystemEvents } from '../core/EventBus'
 
 const props = defineProps<{ object: SpaceObject }>()

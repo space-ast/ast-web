@@ -27,7 +27,7 @@ import { ElMessage } from 'element-plus'
 import { HomeFilled, FullScreen, Loading } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { eventBus, SystemEvents } from '../core/EventBus'
-import { SpaceObject } from '../core/ObjectBase'
+import type { SpaceObject } from '../core/ObjectBase'
 
 const objectStore = useObjectStore()
 const cesiumContainer = ref<HTMLElement | null>(null)

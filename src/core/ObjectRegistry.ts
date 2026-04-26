@@ -1,5 +1,5 @@
-import { ObjectTypeMetadata, ObjectTypeRegistry, AdditionalObjectRegistry, SpaceObjectOptions, Position } from './ObjectBase'
-import { SpaceObject } from './ObjectBase'
+import type { ObjectTypeMetadata, SpaceObjectOptions, Position } from './ObjectBase'
+import { ObjectTypeRegistry, AdditionalObjectRegistry, SpaceObject } from './ObjectBase'
 
 class ObjectRegistry {
   private registeredTypes: Map<string, ObjectTypeMetadata> = new Map()
@@ -12,11 +12,27 @@ class ObjectRegistry {
     AdditionalObjectRegistry.forEach(metadata => { this.registerType(metadata) })
   }
 
-  registerType(metadata: ObjectTypeMetadata, factory?: (options: SpaceObjectOptions) => SpaceObject): void { this.registeredTypes.set(metadata.type, metadata); if (factory) this.factories.set(metadata.type, factory) }
-  unregisterType(type: string): boolean { this.factories.delete(type); return this.registeredTypes.delete(type) }
-  getTypeMetadata(type: string): ObjectTypeMetadata | undefined { return this.registeredTypes.get(type) }
-  getAllTypes(): ObjectTypeMetadata[] { return Array.from(this.registeredTypes.values()) }
-  getTypesByCategory(category: string): ObjectTypeMetadata[] { return this.getAllTypes().filter(t => t.category === category) }
+  registerType(metadata: ObjectTypeMetadata, factory?: (options: SpaceObjectOptions) => SpaceObject): void { 
+    this.registeredTypes.set(metadata.type, metadata)
+    if (factory) this.factories.set(metadata.type, factory)
+  }
+  
+  unregisterType(type: string): boolean { 
+    this.factories.delete(type)
+    return this.registeredTypes.delete(type)
+  }
+  
+  getTypeMetadata(type: string): ObjectTypeMetadata | undefined { 
+    return this.registeredTypes.get(type)
+  }
+  
+  getAllTypes(): ObjectTypeMetadata[] { 
+    return Array.from(this.registeredTypes.values())
+  }
+  
+  getTypesByCategory(category: string): ObjectTypeMetadata[] { 
+    return this.getAllTypes().filter(t => t.category === category)
+  }
 
   createObject(type: string, options?: Partial<SpaceObjectOptions>): SpaceObject {
     const metadata = this.registeredTypes.get(type)
@@ -24,17 +40,40 @@ class ObjectRegistry {
     const factory = this.factories.get(type)
     if (factory) return factory({ type, ...options })
     SpaceObject.incrementInstanceCount(type)
-    return new SpaceObject({ type, name: options?.name, position: options?.position || (metadata.properties.find((p: any) => p.key === 'location')?.defaultValue as Position), status: options?.status, parentId: options?.parentId, metadata: options?.metadata })
+    const defaultPos = metadata.properties.find((p: any) => p.key === 'location')?.defaultValue as Position
+    return new SpaceObject({ 
+      type, 
+      name: options?.name, 
+      position: options?.position || defaultPos, 
+      status: options?.status, 
+      parentId: options?.parentId, 
+      metadata: options?.metadata 
+    })
   }
 
-  createObjects(configs: Array<{ type: string; options?: Partial<SpaceObjectOptions> }>): SpaceObject[] { return configs.map(config => this.createObject(config.type, config.options)) }
+  createObjects(configs: Array<{ type: string; options?: Partial<SpaceObjectOptions> }>): SpaceObject[] { 
+    return configs.map(config => this.createObject(config.type, config.options))
+  }
 
-  cloneObject(obj: SpaceObject, newName?: string): SpaceObject { return new SpaceObject({ type: obj.type, name: newName || `${obj.name}-副本`, position: { ...obj.position }, status: obj.status, parentId: obj.parentId, metadata: { ...obj.metadata } }) }
+  cloneObject(obj: SpaceObject, newName?: string): SpaceObject { 
+    return new SpaceObject({ 
+      type: obj.type, 
+      name: newName || `${obj.name}-副本`, 
+      position: { ...obj.position }, 
+      status: obj.status, 
+      parentId: obj.parentId, 
+      metadata: { ...obj.metadata }
+    })
+  }
 
   validateObject(obj: SpaceObject): { valid: boolean; errors: string[] } {
-    const errors: string[] = []; const metadata = this.registeredTypes.get(obj.type)
+    const errors: string[] = []
+    const metadata = this.registeredTypes.get(obj.type)
     if (!metadata) errors.push(`未知对象类型: ${obj.type}`)
-    metadata?.properties.forEach((prop: any) => { if (prop.required && obj.metadata[prop.key] === undefined) errors.push(`缺少必填属性: ${prop.name}`) })
+    metadata?.properties.forEach((prop: any) => {
+      if (prop.required && obj.metadata[prop.key] === undefined) 
+        errors.push(`缺少必填属性: ${prop.name}`)
+    })
     return { valid: errors.length === 0, errors }
   }
 

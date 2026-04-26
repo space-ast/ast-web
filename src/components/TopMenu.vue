@@ -1,9 +1,8 @@
 <template>
   <header class="top-menu">
-    <!-- Logo 和品牌 -->
     <div class="brand-section">
       <div class="logo">
-        <el-icon :size="20"><Satellite /></el-icon>
+        <el-icon :size="20"><Star /></el-icon>
       </div>
       <div class="brand-info">
         <span class="brand-name">AST Space</span>
@@ -11,14 +10,8 @@
       </div>
     </div>
 
-    <!-- 主菜单 -->
     <nav class="main-nav">
-      <el-menu
-        :default-active="activeIndex"
-        mode="horizontal"
-        :ellipsis="false"
-        @select="handleSelect"
-      >
+      <el-menu :default-active="activeIndex" mode="horizontal" :ellipsis="false" @select="handleSelect">
         <el-sub-menu index="insert">
           <template #title>
             <el-icon><Plus /></el-icon>
@@ -29,7 +22,7 @@
             <span>AI生成对象</span>
           </el-menu-item>
           <el-menu-item index="insert-satellite" @click="handleInsert('satellite')">
-            <el-icon><Satellite /></el-icon>
+            <el-icon><Star /></el-icon>
             <span>卫星</span>
           </el-menu-item>
           <el-menu-item index="insert-constellation" @click="handleInsert('constellation')">
@@ -40,10 +33,6 @@
             <el-icon><Location /></el-icon>
             <span>地面站</span>
           </el-menu-item>
-          <el-menu-item index="insert-sensor" @click="handleInsert('sensor')">
-            <el-icon><Monitor /></el-icon>
-            <span>传感器</span>
-          </el-menu-item>
         </el-sub-menu>
 
         <el-sub-menu index="edit">
@@ -51,10 +40,6 @@
             <el-icon><Edit /></el-icon>
             <span>编辑</span>
           </template>
-          <el-menu-item index="edit-select">
-            <el-icon><Pointer /></el-icon>
-            <span>选择对象</span>
-          </el-menu-item>
           <el-menu-item index="edit-copy">
             <el-icon><CopyDocument /></el-icon>
             <span>复制</span>
@@ -78,18 +63,10 @@
             <el-icon><Refresh /></el-icon>
             <span>重置视角</span>
           </el-menu-item>
-          <el-menu-item index="view-grid" @click="toggleGrid">
-            <el-icon><Grid /></el-icon>
-            <span>{{ showGrid ? '隐藏网格' : '显示网格' }}</span>
-          </el-menu-item>
           <el-divider />
-          <el-menu-item index="view-left" @click="toggleLeftPanel">
-            <el-icon><FolderOpened /></el-icon>
-            <span>{{ uiStore.leftPanelCollapsed ? '显示对象树' : '隐藏对象树' }}</span>
-          </el-menu-item>
-          <el-menu-item index="view-right" @click="toggleRightPanel">
-            <el-icon><ChatDotRound /></el-icon>
-            <span>{{ uiStore.rightPanelCollapsed ? '显示AI面板' : '隐藏AI面板' }}</span>
+          <el-menu-item index="view-reset-layout" @click="resetLayout">
+            <el-icon><RefreshRight /></el-icon>
+            <span>重置布局</span>
           </el-menu-item>
         </el-sub-menu>
 
@@ -102,11 +79,6 @@
             <el-icon><Cpu /></el-icon>
             <span>AI任务分析</span>
           </el-menu-item>
-          <el-menu-item index="analysis-coverage">
-            <el-icon><MapLocation /></el-icon>
-            <span>覆盖分析</span>
-          </el-menu-item>
-          <el-divider />
           <el-menu-item index="analysis-export">
             <el-icon><Download /></el-icon>
             <span>导出报告</span>
@@ -115,51 +87,17 @@
       </el-menu>
     </nav>
 
-    <!-- 快捷操作区 -->
     <div class="quick-actions">
       <el-tooltip content="搜索" placement="bottom">
         <el-button circle size="small" @click="handleSearch">
           <el-icon><Search /></el-icon>
         </el-button>
       </el-tooltip>
-
-      <el-badge :value="notificationCount" :hidden="notificationCount === 0" :max="99">
-        <el-tooltip content="通知" placement="bottom">
-          <el-button circle size="small" @click="handleNotification">
-            <el-icon><Bell /></el-icon>
-          </el-button>
-        </el-tooltip>
-      </el-badge>
-
       <el-tooltip content="帮助" placement="bottom">
         <el-button circle size="small" @click="handleHelp">
           <el-icon><QuestionFilled /></el-icon>
         </el-button>
       </el-tooltip>
-
-      <div class="divider"></div>
-
-      <el-dropdown trigger="click" @command="handleSettingCommand">
-        <el-button circle size="small">
-          <el-icon><Setting /></el-icon>
-        </el-button>
-        <template #dropdown>
-          <el-dropdown-menu>
-            <el-dropdown-item command="reset">
-              <el-icon><RefreshRight /></el-icon>
-              <span>重置布局</span>
-            </el-dropdown-item>
-            <el-dropdown-item command="theme">
-              <el-icon><Moon /></el-icon>
-              <span>主题设置</span>
-            </el-dropdown-item>
-            <el-dropdown-item divided command="about">
-              <el-icon><InfoFilled /></el-icon>
-              <span>关于</span>
-            </el-dropdown-item>
-          </el-dropdown-menu>
-        </template>
-      </el-dropdown>
     </div>
   </header>
 </template>
@@ -168,67 +106,18 @@
 import { ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useUIStore } from '../stores/uiStore'
+import { Star, Plus, MagicStick, Grid, Location, Edit, CopyDocument, DocumentCopy, Delete, View, Refresh, RefreshRight, DataAnalysis, Cpu, Download, Search, QuestionFilled } from '@element-plus/icons-vue'
 
 const emit = defineEmits(['open-insert-dialog'])
 const uiStore = useUIStore()
 const activeIndex = ref('')
 
-const showGrid = ref(false)
-const notificationCount = ref(3)
-
-const handleSelect = (key: string) => {
-  activeIndex.value = key
-}
-
-const handleInsert = (type: string) => {
-  uiStore.openInsertDialog()
-  emit('open-insert-dialog')
-}
-
-const handleViewReset = () => {
-  ElMessage.success('视角已重置')
-}
-
-const toggleGrid = () => {
-  showGrid.value = !showGrid.value
-  ElMessage.success(showGrid.value ? '网格已显示' : '网格已隐藏')
-}
-
-const toggleLeftPanel = () => {
-  uiStore.toggleLeftPanel()
-}
-
-const toggleRightPanel = () => {
-  uiStore.toggleRightPanel()
-}
-
-const handleSearch = () => {
-  ElMessage.info('搜索功能开发中...')
-}
-
-const handleNotification = () => {
-  notificationCount.value = 0
-  ElMessage.info('通知中心开发中...')
-}
-
-const handleHelp = () => {
-  ElMessage.info('帮助文档开发中...')
-}
-
-const handleSettingCommand = (command: string) => {
-  switch (command) {
-    case 'reset':
-      uiStore.resetLayout()
-      ElMessage.success('布局已重置')
-      break
-    case 'theme':
-      ElMessage.info('主题设置开发中...')
-      break
-    case 'about':
-      ElMessage.info('AST Space v1.0.0')
-      break
-  }
-}
+const handleSelect = (key: string) => { activeIndex.value = key }
+const handleInsert = (type: string) => { uiStore.openInsertDialog(); emit('open-insert-dialog') }
+const handleViewReset = () => { ElMessage.success('视角已重置') }
+const resetLayout = () => { uiStore.resetLayout(); ElMessage.success('布局已重置') }
+const handleSearch = () => { uiStore.setLeftPanel('search') }
+const handleHelp = () => { uiStore.setRightPanel('help') }
 </script>
 
 <style scoped>
@@ -263,125 +152,28 @@ const handleSettingCommand = (command: string) => {
   color: white;
 }
 
-.brand-info {
-  display: flex;
-  flex-direction: column;
-}
+.brand-info { display: flex; flex-direction: column; }
+.brand-name { font-size: 15px; font-weight: 600; color: #303133; }
+.brand-subtitle { font-size: 10px; color: #909399; }
 
-.brand-name {
-  font-size: 15px;
-  font-weight: 600;
-  color: #303133;
-}
+.main-nav { flex: 1; display: flex; align-items: center; }
+.main-nav :deep(.el-menu) { background: transparent; border-bottom: none; height: 56px; }
+.main-nav :deep(.el-menu-item), .main-nav :deep(.el-sub-menu__title) { color: #606266; border-bottom: none; height: 56px; line-height: 56px; padding: 0 14px; }
+.main-nav :deep(.el-menu-item:hover), .main-nav :deep(.el-sub-menu__title:hover) { color: #409eff; background: #f5f7fa; }
+.main-nav :deep(.el-sub-menu.is-active > .el-sub-menu__title) { color: #409eff; }
+.main-nav :deep(.el-sub-menu__icon-arrow) { display: none !important; }
 
-.brand-subtitle {
-  font-size: 10px;
-  color: #909399;
-}
-
-.main-nav {
-  flex: 1;
-  display: flex;
-  align-items: center;
-}
-
-.main-nav :deep(.el-menu) {
-  background: transparent;
-  border-bottom: none;
-  height: 56px;
-}
-
-.main-nav :deep(.el-menu-item),
-.main-nav :deep(.el-sub-menu__title) {
-  color: #606266;
-  border-bottom: none;
-  height: 56px;
-  line-height: 56px;
-  padding: 0 14px;
-}
-
-.main-nav :deep(.el-menu-item:hover),
-.main-nav :deep(.el-sub-menu__title:hover) {
-  color: #409eff;
-  background: #f5f7fa;
-}
-
-.main-nav :deep(.el-sub-menu.is-active > .el-sub-menu__title) {
-  color: #409eff;
-}
-
-/* 隐藏下拉箭头 */
-.main-nav :deep(.el-sub-menu__icon-arrow) {
-  display: none !important;
-}
-
-.quick-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding-left: 12px;
-  border-left: 1px solid #e4e7ed;
-  margin-left: 12px;
-}
-
-.quick-actions .el-button {
-  background: transparent;
-  border: 1px solid #dcdfe6;
-  color: #606266;
-}
-
-.quick-actions .el-button:hover {
-  background: #f5f7fa;
-  color: #409eff;
-  border-color: #409eff;
-}
-
-.quick-actions .el-button .el-icon {
-  font-size: 14px;
-}
-
-.divider {
-  width: 1px;
-  height: 20px;
-  background: #e4e7ed;
-  margin: 0 2px;
-}
-
-.quick-actions :deep(.el-badge__content) {
-  background: #f56c6c;
-  border: none;
-  font-size: 10px;
-  height: 14px;
-  line-height: 14px;
-  padding: 0 4px;
-}
+.quick-actions { display: flex; align-items: center; gap: 6px; padding-left: 12px; border-left: 1px solid #e4e7ed; margin-left: 12px; }
+.quick-actions .el-button { background: transparent; border: 1px solid #dcdfe6; color: #606266; }
+.quick-actions .el-button:hover { background: #f5f7fa; color: #409eff; border-color: #409eff; }
+.quick-actions .el-button .el-icon { font-size: 14px; }
 </style>
 
-<!-- 全局样式，控制下拉菜单 -->
 <style>
-.el-dropdown-menu {
-  background: #fff !important;
-  border: 1px solid #e4e7ed !important;
-  border-radius: 6px !important;
-  padding: 6px 0 !important;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important;
-}
-
-.el-dropdown-menu__item {
-  color: #606266 !important;
-  padding: 8px 14px !important;
-  display: flex !important;
-  align-items: center !important;
-  gap: 8px !important;
-}
-
-.el-dropdown-menu__item:hover {
-  background: #f5f7fa !important;
-  color: #409eff !important;
-}
-
-.el-dropdown-menu__item .el-icon {
-  font-size: 14px !important;
-  color: #909399 !important;
-}
+.el-menu--popup { background: #fff !important; border: 1px solid #e4e7ed !important; border-radius: 6px !important; padding: 6px 0 !important; min-width: 160px !important; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08) !important; }
+.el-menu--popup .el-menu-item { color: #606266 !important; height: 36px !important; line-height: 36px !important; padding: 0 14px !important; display: flex !important; align-items: center !important; gap: 8px !important; }
+.el-menu--popup .el-menu-item:hover { background: #f5f7fa !important; color: #409eff !important; }
+.el-menu--popup .el-menu-item .el-icon { font-size: 14px !important; color: #909399 !important; }
+.el-menu--popup .el-menu-item:hover .el-icon { color: #409eff !important; }
+.el-menu--popup .el-divider { margin: 6px 0 !important; }
 </style>

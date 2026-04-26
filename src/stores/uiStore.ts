@@ -2,27 +2,31 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { eventBus, SystemEvents } from '../core/EventBus'
 
-// 面板配置常量
 export const PANEL_CONFIG = {
-  LEFT_EXPANDED: 300,
-  RIGHT_EXPANDED: 350,
-  COLLAPSED: 0,
+  LEFT_EXPANDED: 320,
+  RIGHT_EXPANDED: 380,
+  ICON_BAR_WIDTH: 48,
   MIN_WIDTH: 200,
   MAX_WIDTH: 500
 }
 
+// 面板类型
+export type LeftPanelType = 'objects' | 'layers' | 'resources' | 'search' | null
+export type RightPanelType = 'ai' | 'properties' | 'help' | null
+
 export const useUIStore = defineStore('ui', () => {
-  // 左侧面板状态
+  // 左侧面板
   const leftPanelCollapsed = ref(false)
   const leftPanelWidth = ref(PANEL_CONFIG.LEFT_EXPANDED)
+  const leftActivePanel = ref<LeftPanelType>('objects')
   
-  // 右侧面板状态
+  // 右侧面板
   const rightPanelCollapsed = ref(false)
   const rightPanelWidth = ref(PANEL_CONFIG.RIGHT_EXPANDED)
+  const rightActivePanel = ref<RightPanelType>('ai')
   
   // 其他UI状态
   const insertDialogVisible = ref(false)
-  const propertyPanelVisible = ref(false)
   const contextMenuVisible = ref(false)
   const contextMenuPosition = ref({ x: 0, y: 0 })
   const contextMenuObjectId = ref<string | null>(null)
@@ -39,14 +43,25 @@ export const useUIStore = defineStore('ui', () => {
     eventBus.emit(SystemEvents.PANEL_TOGGLE, { panel: 'right', collapsed: rightPanelCollapsed.value })
   }
   
-  // 展开左侧面板
-  function expandLeftPanel(): void {
-    leftPanelCollapsed.value = false
+  // 设置左侧激活面板
+  function setLeftPanel(type: LeftPanelType): void {
+    if (leftActivePanel.value === type) {
+      // 再次点击同一个图标，切换折叠状态
+      leftPanelCollapsed.value = !leftPanelCollapsed.value
+    } else {
+      leftActivePanel.value = type
+      leftPanelCollapsed.value = false
+    }
   }
   
-  // 展开右侧面板
-  function expandRightPanel(): void {
-    rightPanelCollapsed.value = false
+  // 设置右侧激活面板
+  function setRightPanel(type: RightPanelType): void {
+    if (rightActivePanel.value === type) {
+      rightPanelCollapsed.value = !rightPanelCollapsed.value
+    } else {
+      rightActivePanel.value = type
+      rightPanelCollapsed.value = false
+    }
   }
   
   // 设置左侧面板宽度
@@ -69,16 +84,6 @@ export const useUIStore = defineStore('ui', () => {
     eventBus.emit(SystemEvents.PANEL_CLOSE, 'insertDialog') 
   }
   
-  function openPropertyPanel(): void { 
-    propertyPanelVisible.value = true
-    eventBus.emit(SystemEvents.PANEL_OPEN, 'propertyPanel') 
-  }
-  
-  function closePropertyPanel(): void { 
-    propertyPanelVisible.value = false
-    eventBus.emit(SystemEvents.PANEL_CLOSE, 'propertyPanel') 
-  }
-  
   function showContextMenu(x: number, y: number, objectId: string): void { 
     contextMenuPosition.value = { x, y }
     contextMenuObjectId.value = objectId
@@ -95,33 +100,30 @@ export const useUIStore = defineStore('ui', () => {
     rightPanelCollapsed.value = false
     leftPanelWidth.value = PANEL_CONFIG.LEFT_EXPANDED
     rightPanelWidth.value = PANEL_CONFIG.RIGHT_EXPANDED
+    leftActivePanel.value = 'objects'
+    rightActivePanel.value = 'ai'
     insertDialogVisible.value = false
-    propertyPanelVisible.value = false
   }
 
   return {
-    // 状态
     leftPanelCollapsed,
     leftPanelWidth,
+    leftActivePanel,
     rightPanelCollapsed,
     rightPanelWidth,
+    rightActivePanel,
     insertDialogVisible,
-    propertyPanelVisible,
     contextMenuVisible,
     contextMenuPosition,
     contextMenuObjectId,
-    
-    // 方法
     toggleLeftPanel,
     toggleRightPanel,
-    expandLeftPanel,
-    expandRightPanel,
+    setLeftPanel,
+    setRightPanel,
     setLeftPanelWidth,
     setRightPanelWidth,
     openInsertDialog,
     closeInsertDialog,
-    openPropertyPanel,
-    closePropertyPanel,
     showContextMenu,
     hideContextMenu,
     resetLayout

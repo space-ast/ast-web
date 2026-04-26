@@ -1,20 +1,5 @@
 <template>
-  <!-- 折叠状态下显示的展开按钮 -->
-  <div 
-    v-if="uiStore.leftPanelCollapsed" 
-    class="collapsed-trigger"
-    @click="uiStore.toggleLeftPanel"
-  >
-    <el-icon :size="16"><DArrowRight /></el-icon>
-    <span class="trigger-text">对象树</span>
-  </div>
-  
-  <!-- 展开状态下的面板内容 -->
-  <div 
-    v-else 
-    class="left-panel" 
-    :style="{ width: uiStore.leftPanelWidth + 'px' }"
-  >
+  <div class="object-tree-panel">
     <!-- 头部 -->
     <div class="panel-header">
       <div class="header-title">
@@ -27,9 +12,6 @@
         </el-tooltip>
         <el-tooltip content="刷新" placement="bottom">
           <el-button size="small" @click="handleRefresh" :icon="Refresh" circle />
-        </el-tooltip>
-        <el-tooltip content="收起面板" placement="bottom">
-          <el-button size="small" @click="uiStore.toggleLeftPanel" :icon="DArrowLeft" circle />
         </el-tooltip>
       </div>
     </div>
@@ -82,12 +64,6 @@
         <el-button type="primary" size="small" @click="handleAddObject">添加对象</el-button>
       </el-empty>
     </div>
-    
-    <!-- 右侧拖拽调整宽度的把手 -->
-    <div 
-      class="resize-handle"
-      @mousedown="startResize"
-    ></div>
   </div>
   
   <!-- 右键菜单 -->
@@ -125,20 +101,14 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { 
-  Search, Plus, Refresh, Edit, CopyDocument, Delete,
-  Link, Bell, Folder, FolderOpened, Coin, Guide, Grid,
-  Monitor, Location, Opportunity, Timer, DArrowRight, DArrowLeft
-} from '@element-plus/icons-vue'
+import { Search, Plus, Refresh, Edit, CopyDocument, Delete, Link, Bell, Folder, FolderOpened, Coin, Guide, Grid, Monitor, Location, Opportunity, Timer } from '@element-plus/icons-vue'
 import { useObjectStore } from '../stores/objectStore'
 import { useUIStore } from '../stores/uiStore'
-import { eventBus, SystemEvents } from '../core/EventBus'
 import ObjectPropertyPanel from './ObjectPropertyPanel.vue'
 
 const objectStore = useObjectStore()
 const uiStore = useUIStore()
 
-// 状态
 const searchQuery = ref('')
 const loading = ref(false)
 const treeRef = ref()
@@ -152,79 +122,49 @@ const deleteDialogVisible = ref(false)
 const deletingObjectName = ref('')
 const hasChildren = ref(false)
 
-// 树数据
 const treeData = computed(() => objectStore.treeData)
 
-// 过滤节点
 const filterNode = (value: string, data: any) => {
   if (!value) return true
   return data.label?.toLowerCase().includes(value.toLowerCase())
 }
 
-// 监听搜索
 watch(searchQuery, (val) => {
   treeRef.value?.filter(val)
 })
 
-// 获取对象图标
 const iconMap: Record<string, any> = {
-  'satellite': Opportunity,
-  'constellation': Grid,
-  'ground_station': Location,
-  'sensor': Monitor,
-  'antenna': Bell,
-  'facility': Folder,
-  'region': Guide,
-  'orbit': Coin,
-  'target': Opportunity,
-  'task': Timer,
-  'default': Link
+  'satellite': Opportunity, 'constellation': Grid, 'ground_station': Location,
+  'sensor': Monitor, 'antenna': Bell, 'facility': Folder, 'region': Guide,
+  'orbit': Coin, 'target': Opportunity, 'task': Timer, 'default': Link
 }
 
 function getObjectIcon(type: string) {
   return iconMap[type] || iconMap['default']
 }
 
-// 获取对象颜色
 const colorMap: Record<string, string> = {
-  'satellite': '#409eff',
-  'constellation': '#67c23a',
-  'ground_station': '#e6a23c',
-  'sensor': '#f56c6c',
-  'antenna': '#909399',
-  'facility': '#b37feb',
-  'region': '#13c2c2',
-  'orbit': '#722ed1',
-  'target': '#eb2f96',
-  'task': '#faad14',
-  'default': '#606266'
+  'satellite': '#409eff', 'constellation': '#67c23a', 'ground_station': '#e6a23c',
+  'sensor': '#f56c6c', 'antenna': '#909399', 'facility': '#b37feb', 'region': '#13c2c2',
+  'orbit': '#722ed1', 'target': '#eb2f96', 'task': '#faad14', 'default': '#606266'
 }
 
 function getObjectColor(type: string) {
   return colorMap[type] || colorMap['default']
 }
 
-// 添加对象
-function handleAddObject() {
-  uiStore.openInsertDialog()
-}
+function handleAddObject() { uiStore.openInsertDialog() }
 
-// 刷新
 function handleRefresh() {
   loading.value = true
-  setTimeout(() => {
-    loading.value = false
-    ElMessage.success('刷新成功')
-  }, 500)
+  setTimeout(() => { loading.value = false; ElMessage.success('刷新成功') }, 500)
 }
 
-// 节点点击
 function handleNodeClick(data: any) {
   objectStore.selectObject(data.id)
   selectedCount.value = 1
 }
 
-// 右键菜单
 function handleContextMenu(event: MouseEvent, data: any) {
   event.preventDefault()
   contextMenuObject.value = data
@@ -232,14 +172,12 @@ function handleContextMenu(event: MouseEvent, data: any) {
   contextMenuVisible.value = true
 }
 
-// 编辑
 function handleEdit() {
   contextMenuVisible.value = false
   editingObject.value = contextMenuObject.value
   propertyDrawerVisible.value = true
 }
 
-// 复制
 function handleClone() {
   contextMenuVisible.value = false
   if (contextMenuObject.value) {
@@ -248,7 +186,6 @@ function handleClone() {
   }
 }
 
-// 删除
 function handleDelete() {
   contextMenuVisible.value = false
   if (contextMenuObject.value) {
@@ -258,7 +195,6 @@ function handleDelete() {
   }
 }
 
-// 确认删除
 function confirmDelete() {
   if (contextMenuObject.value) {
     objectStore.removeObject(contextMenuObject.value.id)
@@ -267,7 +203,6 @@ function confirmDelete() {
   deleteDialogVisible.value = false
 }
 
-// 属性更新
 function handlePropertyUpdate(updates: any) {
   if (editingObject.value) {
     objectStore.updateObject(editingObject.value.id, updates)
@@ -280,93 +215,29 @@ function handlePropertyDrawerClose() {
   editingObject.value = null
 }
 
-// 拖拽相关
 const allowDrop = (draggingNode: any, dropNode: any, type: string) => {
   return type !== 'inner' || dropNode.data.type === 'folder' || dropNode.data.type === 'constellation'
 }
 
-const allowDrag = (draggingNode: any) => {
-  return true
-}
+const allowDrag = () => true
 
-const handleDragEnd = (draggingNode: any, dropNode: any, dropType: string) => {
+const handleDragEnd = (draggingNode: any) => {
   ElMessage.success('移动成功: ' + draggingNode.data.label)
 }
 
-// 关闭右键菜单
-function closeContextMenu() {
-  contextMenuVisible.value = false
-}
+function closeContextMenu() { contextMenuVisible.value = false }
 
-// 拖拽调整宽度
-let isResizing = false
-
-function startResize(e: MouseEvent) {
-  isResizing = true
-  document.addEventListener('mousemove', handleResize)
-  document.addEventListener('mouseup', stopResize)
-}
-
-function handleResize(e: MouseEvent) {
-  if (!isResizing) return
-  const newWidth = e.clientX
-  uiStore.setLeftPanelWidth(newWidth)
-}
-
-function stopResize() {
-  isResizing = false
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
-}
-
-onMounted(() => {
-  document.addEventListener('click', closeContextMenu)
-})
-
-onUnmounted(() => {
-  document.removeEventListener('click', closeContextMenu)
-  document.removeEventListener('mousemove', handleResize)
-  document.removeEventListener('mouseup', stopResize)
-})
+onMounted(() => { document.addEventListener('click', closeContextMenu) })
+onUnmounted(() => { document.removeEventListener('click', closeContextMenu) })
 </script>
 
 <style scoped>
-/* 折叠状态下的触发按钮 */
-.collapsed-trigger {
-  width: 36px;
+.object-tree-panel {
   height: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  background: #fafafa;
+  background: #fff;
   border-right: 1px solid #e4e7ed;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  writing-mode: vertical-rl;
-  text-orientation: mixed;
-}
-
-.collapsed-trigger:hover {
-  background: #f0f7ff;
-  color: #409eff;
-}
-
-.trigger-text {
-  font-size: 12px;
-  font-weight: 500;
-}
-
-/* 展开状态的面板 */
-.left-panel {
-  background: #fafafa;
-  border-right: 1px solid #e4e7ed;
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  min-width: 200px;
-  max-width: 500px;
 }
 
 .panel-header {
@@ -387,18 +258,10 @@ onUnmounted(() => {
   color: #303133;
 }
 
-.title-icon {
-  color: #409eff;
-}
+.title-icon { color: #409eff; }
 
-.header-actions {
-  display: flex;
-  gap: 4px;
-}
-
-.header-actions .el-button {
-  border-color: #e4e7ed;
-}
+.header-actions { display: flex; gap: 4px; }
+.header-actions .el-button { border-color: #e4e7ed; }
 
 .search-box {
   padding: 10px 12px;
@@ -421,49 +284,14 @@ onUnmounted(() => {
   background: #fff;
 }
 
-.tree-node {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: 100%;
-}
+.tree-node { display: flex; align-items: center; gap: 6px; width: 100%; }
+.node-icon { display: flex; align-items: center; }
+.node-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.status-badge { font-size: 10px; padding: 1px 5px; border-radius: 6px; white-space: nowrap; }
+.status-badge.正常 { background-color: #f0f9eb; color: #67c23a; }
+.status-badge.异常 { background-color: #fef0f0; color: #f56c6c; }
+.status-badge.未启动 { background-color: #ecf5ff; color: #409eff; }
 
-.node-icon {
-  display: flex;
-  align-items: center;
-}
-
-.node-label {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-}
-
-.status-badge {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 6px;
-  white-space: nowrap;
-}
-
-.status-badge.正常 {
-  background-color: #f0f9eb;
-  color: #67c23a;
-}
-
-.status-badge.异常 {
-  background-color: #fef0f0;
-  color: #f56c6c;
-}
-
-.status-badge.未启动 {
-  background-color: #ecf5ff;
-  color: #409eff;
-}
-
-/* 右键菜单 */
 .context-menu {
   position: fixed;
   background: #fff;
@@ -483,47 +311,13 @@ onUnmounted(() => {
   cursor: pointer;
   font-size: 13px;
   color: #606266;
-  transition: background 0.15s;
 }
 
-.menu-item:hover {
-  background: #f5f7fa;
-}
+.menu-item:hover { background: #f5f7fa; }
+.menu-item.danger { color: #f56c6c; }
+.menu-item.danger:hover { background: #fef0f0; }
 
-.menu-item.danger {
-  color: #f56c6c;
-}
-
-.menu-item.danger:hover {
-  background: #fef0f0;
-}
-
-/* 调整宽度的把手 */
-.resize-handle {
-  position: absolute;
-  right: 0;
-  top: 0;
-  width: 3px;
-  height: 100%;
-  cursor: col-resize;
-  background: transparent;
-  transition: background 0.15s;
-}
-
-.resize-handle:hover {
-  background: #409eff;
-}
-
-:deep(.el-tree-node__content) {
-  cursor: pointer;
-  height: 28px;
-}
-
-:deep(.el-tree-node.is-dragging .el-tree-node__content) {
-  opacity: 0.5;
-}
-
-:deep(.el-tree-node.is-drop-inner .el-tree-node__content) {
-  background: #ecf5ff;
-}
+:deep(.el-tree-node__content) { cursor: pointer; height: 28px; }
+:deep(.el-tree-node.is-dragging .el-tree-node__content) { opacity: 0.5; }
+:deep(.el-tree-node.is-drop-inner .el-tree-node__content) { background: #ecf5ff; }
 </style>
